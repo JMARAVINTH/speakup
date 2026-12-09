@@ -1,0 +1,28 @@
+{
+  "name": "speakup-english-coach",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SpeakUp - personal spoken English coach (website + Android app, Firebase sign-in/sync, Gemini AI)",
+  "scripts": {
+    "build:web": "node scripts/build-web.mjs",
+    "sync": "npm run build:web && npx cap sync android",
+    "open": "npx cap open android",
+    "build:apk": "npm run sync && cd android && ./gradlew assembleDebug",
+    "serve": "npx --yes http-server www -p 8080 -c-1"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "firebase": "^12.19.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1",
+    "esbuild": "^0.28.2"
+  }
+}

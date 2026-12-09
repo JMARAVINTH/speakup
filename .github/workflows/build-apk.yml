@@ -1,0 +1,103 @@
+name: Build APK and website
+
+# Runs on every push to main/master, or manually from the Actions tab ("Run workflow").
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # publish the APK as a GitHub Release
+  pages: write      # publish the website to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check Firebase files
+        run: |
+          if [ ! -f android/app/google-services.json ]; then
+            echo "::error::android/app/google-services.json is missing. Download it from Firebase (README → Firebase setup, step 6) and upload it to the android/app folder."
+            exit 1
+          fi
+          if grep -q PASTE_API_KEY www/firebase-config.js; then
+            echo "::warning::www/firebase-config.js still has placeholder values (README → Firebase setup, step 5). The app will open in offline mode."
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app and copy it into the Android project
+        run: npm run sync
+
+      - name: Build APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk SpeakUp-English-Coach.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SpeakUp-English-Coach-APK
+          path: SpeakUp-English-Coach.apk
+
+      - name: Publish APK as a Release (easy download on your phone)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: SpeakUp build ${{ github.run_number }}
+          body: Install SpeakUp-English-Coach.apk on your Android phone. If an older version is installed, this one updates it and keeps your data.
+          files: SpeakUp-English-Coach.apk
+          make_latest: true
+
+  website:
+    name: Website (GitHub Pages)
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app
+        run: npm run build:web
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: www
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

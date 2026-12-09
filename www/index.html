@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SpeakUp English Coach</title>
+<meta name="claude:search" content="A personal spoken-English coach app for software engineers. You practise AI role-play conversations, mock job interviews built from your work experience, pronunciation drills, vocabulary flashcards and grammar quizzes, polish emails and WhatsApp or SMS messages, set practice reminders and review your full history of progress. It looks like a clean mobile app with a bottom tab bar, chat bubbles and score cards, similar to language apps like Supernova or Duolingo.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="icon" href="icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#e2462b">
+<script src="capacitor.js"></script>
+<script src="native.js"></script>
+<script src="firebase-config.js"></script>
+<script src="platform.js"></script>
+<script>window.claude=window.claude||{use:async()=>null}</script>
+<style>
+/* VOICE: warm, encouraging coach; clear and calm like a good tutor's notebook.
+   IDEA: a speech bubble — every screen is a conversation you're having.
+   PICTURE: the working app itself: chat bubbles, score rings, flashcards.
+   COLOUR and TYPE: chalk white / deep ink, vermilion accent, teal support; Plus Jakarta Sans.
+   LAYOUT: side rail on desktop, bottom tab bar on phones; one calm column of cards. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f4f0,#12161b);--card:light-dark(#ffffff,#1b2128);--ink:light-dark(#16212b,#eef1f4);--mute:light-dark(#5d6873,#9aa6b2);--line:light-dark(#e4e0d8,#2a323b);--acc:#e2462b;--acc2:light-dark(#fde9e4,#3a1d17);--tl:light-dark(#0e7c86,#4cc3cc);--tl2:light-dark(#e1f3f4,#12333a);--ok:light-dark(#1d7a3f,#5fd08a);--warn:light-dark(#a35b00,#f0b25a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.15;margin:0 0 .4em;text-wrap:balance}h1{font-size:clamp(26px,5vw,36px);font-weight:800}h2{font-size:21px;font-weight:700}h3{font-size:17px;font-weight:700}
+p{margin:.3em 0 .8em}.mute{color:var(--mute)}.sm{font-size:14px}
+button,select,input,textarea{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);min-height:100dvh}
+.rail{position:sticky;top:0;height:100dvh;padding:22px 14px;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column;gap:2px;overflow-y:auto}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;padding:0 8px 18px}
+.brand svg{flex:none}
+.rail a{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
+.rail a:hover{background:var(--bg)}.rail a.on{background:var(--acc2);color:var(--acc)}
+.rail a svg,.tabs a svg{width:20px;height:20px;flex:none}
+.main{padding:max(22px,env(safe-area-inset-top)) max(4vw,16px) 120px;max-width:980px;width:100%}
+.tabs{display:none}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr)}.rail{display:none}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;bottom:0;left:0;right:0;z-index:20;background:var(--card);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.tabs a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:600;color:var(--mute);text-decoration:none;padding:6px 0;min-height:48px}
+.tabs a.on{color:var(--acc)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,210px),1fr))}
+.g2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.tile{display:block;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;color:var(--ink);text-decoration:none;min-height:44px}
+.tile:hover{border-color:var(--acc)}.tile b{display:block;font-size:16px}.tile span{font-size:14px;color:var(--mute)}
+.ico{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--acc2);color:var(--acc);margin-bottom:10px}
+.ico.t{background:var(--tl2);color:var(--tl)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 18px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink);font-size:15px}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.t{background:var(--tl);border-color:var(--tl);color:light-dark(#fff,#0b1a1d)}
+.btn:disabled{opacity:.5;cursor:default}.btn.sm{min-height:36px;padding:6px 12px;font-size:14px}
+.btn:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid var(--tl);outline-offset:2px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+label{display:block;font-weight:600;font-size:14px;margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:11px 13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);min-height:44px}
+textarea{resize:vertical;min-height:90px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.chip{flex:none;padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:14px;cursor:pointer;min-height:38px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:12.5px;font-weight:700;background:var(--tl2);color:var(--tl)}
+.pill.a{background:var(--acc2);color:var(--acc)}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:12px;font-weight:600;z-index:50;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s}
+.toast.on{opacity:1}
+.banner{border-radius:16px;padding:14px 16px;background:var(--acc2);color:var(--ink);margin-bottom:14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sp 0.8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.hr{height:1px;background:var(--line);margin:14px 0}
+</style>
+<div class="app">
+<nav class="rail" id="rail"></nav>
+<main class="main" id="main"><div class="card"><h2>Loading your coach…</h2><p class="mute">Getting your practice space ready.</p></div></main>
+</div>
+<nav class="tabs" id="tabs"></nav>
+<div class="toast" id="toast" role="status"></div>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:640px){.hero{grid-template-columns:minmax(0,1fr)}}
+.hcard{background:var(--ink);color:var(--bg);border-radius:22px;padding:22px;position:relative;overflow:hidden}
+.hcard h1{color:var(--bg)}.hcard .mute{color:light-dark(#b8c2cc,#4d5763)}
+.ring{display:flex;align-items:center;gap:18px}
+.ring svg{flex:none}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.stat b{display:block;font-size:clamp(22px,4vw,28px);font-weight:800;line-height:1.1}.stat span{font-size:13px;color:var(--mute)}
+.bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;align-items:end;height:120px;margin-top:8px}
+.bar{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:12px;color:var(--mute)}
+.bar i{display:block;width:100%;max-width:34px;background:var(--tl);border-radius:6px 6px 3px 3px;min-height:3px}
+.bar.today i{background:var(--acc)}
+.wod{border-left:4px solid var(--tl)}
+</style>
+
+<style>
+.chat{display:flex;flex-direction:column;gap:10px;min-height:280px;max-height:58dvh;overflow-y:auto;padding:4px 2px 10px}
+.msg{max-width:86%;padding:11px 14px;border-radius:18px;line-height:1.5;white-space:pre-wrap}
+.msg.ai{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.msg.me{align-self:flex-end;background:var(--tl);color:light-dark(#fff,#0b1a1d);border-bottom-right-radius:6px}
+.corr{align-self:flex-end;max-width:86%;font-size:14px;background:var(--acc2);border-radius:12px;padding:8px 12px;margin-top:-4px}
+.corr b{color:var(--acc)}
+.say{background:none;border:0;color:var(--tl);font-weight:700;cursor:pointer;padding:4px 0 0;font-size:13px;min-height:28px}
+.composer{display:flex;gap:8px;align-items:flex-end;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));background:var(--bg);padding-top:8px}
+@media(min-width:821px){.composer{bottom:0;padding-bottom:10px}}
+.composer textarea{min-height:52px;max-height:160px}
+.mic{width:52px;height:52px;flex:none;border-radius:50%;border:0;background:var(--acc);color:#fff;display:grid;place-items:center;cursor:pointer}
+.mic.live{animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 10px color-mix(in srgb,var(--acc) 25%,transparent)}}
+.send{width:52px;height:52px;flex:none;border-radius:50%;border:0;background:var(--ink);color:var(--bg);display:grid;place-items:center;cursor:pointer}
+.score{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0}
+@media(max-width:480px){.score{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.score div{background:var(--bg);border-radius:12px;padding:10px;text-align:center}.score b{display:block;font-size:24px}
+.meter{height:8px;border-radius:99px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--tl)}
+ul.clean{padding-left:1.1em;margin:.3em 0 .8em}ul.clean li{margin:.2em 0}
+.qnum{font-weight:800;color:var(--acc);font-size:14px}
+.opt{display:block;width:100%;text-align:left;padding:13px 15px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);margin:8px 0;cursor:pointer;font-weight:500;min-height:48px}
+.opt.right{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}.opt.wrong{border-color:var(--acc);background:var(--acc2)}
+.flash{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;border-radius:22px;background:var(--card);border:1px solid var(--line);padding:24px}
+.flash .w{font-size:clamp(28px,7vw,40px);font-weight:800}
+.hist{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.hist:last-child{border-bottom:0}
+.hist .ico{margin:0;flex:none}
+.hist .tt{flex:1}.hist .sc{font-weight:800;white-space:nowrap}
+.det{background:var(--bg);border-radius:12px;padding:12px;margin:6px 0 10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.fig{position:relative;min-height:200px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.sent{padding:12px;border-radius:12px;background:var(--bg);margin:8px 0}
+.sent .tx{font-weight:600;font-size:17px}
+</style>
+
+<script>
+(()=>{
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>{d=new Date(d);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+const today=()=>dkey(Date.now());
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const fmtT=ts=>new Date(ts).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const mins=st=>Math.max(1,Math.min(90,Math.round((Date.now()-st)/60000)));
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const words=s=>String(s).toLowerCase().replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(Boolean);
+function matchPct(target,said){const a=words(target),b=words(said);if(!a.length)return 0;const dp=Array(b.length+1).fill(0).map(()=>Array(a.length+1).fill(0));for(let i=1;i<=b.length;i++)for(let j=1;j<=a.length;j++)dp[i][j]=b[i-1]===a[j-1]?dp[i-1][j-1]+1:Math.max(dp[i-1][j],dp[i][j-1]);return Math.round(dp[b.length][a.length]/a.length*100)}
+
+/* ---------- icons ---------- */
+const I={
+home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+talk:'<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+interview:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+learn:'<path d="M2 7l10-4 10 4-10 4z"/><path d="M6 9v5c0 2 3 3.5 6 3.5s6-1.5 6-3.5V9"/>',
+drills:'<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+vocab:'<path d="M4 4h11a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3z"/><path d="M18 20h2V6"/>',
+quiz:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17h.01"/>',
+messages:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+reminders:'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+history:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>',
+profile:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+more:'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+mic:'<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3z"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+send:'<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
+play:'<path d="M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'};
+const svg=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const NAV=[['home','Home'],['talk','AI Talk'],['interview','Interview'],['drills','Speak drills'],['vocab','Vocabulary'],['quiz','Quiz & tests'],['messages','Email & chat'],['reminders','Reminders'],['history','History'],['profile','My profile']];
+const TABS=[['home','Home'],['talk','Talk'],['interview','Interview'],['learn','Learn'],['more','More']];
+const LEARN=['drills','vocab','quiz'],MORE=['messages','reminders','history','profile'];
+
+/* ---------- content banks ---------- */
+const SCN=[
+{id:'standup',t:'Daily stand-up',d:'Give yesterday / today / blockers updates',r:'a friendly Scrum Master running the daily stand-up in an Indian IT team with US clients'},
+{id:'smalltalk',t:'Coffee-break small talk',d:'Weekend, food, cricket, weather',r:'a friendly colleague chatting casually at the office coffee machine'},
+{id:'client',t:'Client call',d:'Explain status and a delay to a US client',r:'a polite but demanding US client asking about project status and a missed deadline'},
+{id:'manager',t:'1:1 with manager',d:'Feedback, appraisal, career growth',r:'a supportive engineering manager in a monthly one-on-one meeting'},
+{id:'bug',t:'Explain a production bug',d:'Root cause, fix, prevention',r:'a senior tech lead asking the learner to explain a production incident they fixed'},
+{id:'demo',t:'Sprint demo',d:'Present a feature to stakeholders',r:'a product owner watching a sprint demo, asking questions about the new feature'},
+{id:'hr',t:'HR & salary talk',d:'Notice period, expected CTC, negotiation',r:'an HR recruiter discussing notice period, current CTC and expected salary'},
+{id:'free',t:'Free conversation',d:'Talk about anything you like',r:'a friendly English conversation partner who talks about any everyday topic'}];
+
+const DRILL=[
+{t:'V vs W',tip:'For V, touch your top teeth to your lower lip and buzz. For W, round your lips like "oo" — no teeth.',s:['We will verify the version very well.','The VPN was very slow on Wednesday.','Would you review the web view?']},
+{t:'TH sounds',tip:'Put your tongue lightly between your teeth. "Think" is not "tink", "this" is not "dis".',s:['I think the third thread is the problem.','This is the thing they wanted.','Thank you for the thorough feedback.']},
+{t:'Z vs S and J',tip:'Z is a buzzing S. "Zero" is not "jero". Feel your throat vibrate.',s:['Please zip these files and send them.','The size is zero bytes.','It was a lazy, busy Thursday.']},
+{t:'F vs P',tip:'F: teeth on lower lip and blow air. P: lips together and pop.',s:['The final file failed the performance profile.','Please find the fix in the feature branch.','Five people prefer the first plan.']},
+{t:'-ed endings & clusters',tip:'Do not add an extra "u" sound. "Fixed" = fikst, "tested" = tes-tid, "planned" = pland.',s:['I fixed it, tested it, and deployed it yesterday.','We discussed and finalised the script.','She asked for the logs last week.']},
+{t:'Word stress',tip:'English stresses one syllable: deVELop, comPUter, deTAIL (verb), aNAlysis, PHOtograph, phoTOgraphy.',s:['I will develop the component next sprint.','The analysis took longer than expected.','Our company values development.']},
+{t:'Questions & intonation',tip:'Yes/no questions go UP at the end. Wh-questions go DOWN. Speak in chunks, not word by word.',s:['Could you please share the document?','When is the release planned?','Do you have a minute to discuss this?']},
+{t:'Linking words smoothly',tip:'Join a final consonant to the next vowel: "pick it up" sounds like "pi-ki-tup". Avoid pausing after every word.',s:['Let me pick it up after lunch.','I will look into it and get back to you.','Can I ask a quick question about it?']}];
+
+const PHRASES={
+'Meetings':['Could you repeat that, please?','Just to clarify, do you mean…?','I would like to add a point here.','Can we take this offline?','Let us move on to the next item.','Sorry to interrupt, but…'],
+'Giving updates':['Yesterday I worked on the login module.','Today I am planning to finish the API integration.','I am blocked on the database access.','It is about 80 percent done.','I should be able to complete it by Friday.','I will keep you posted.'],
+'Disagreeing politely':['I see your point, but I have a slightly different view.','That is a good idea; however, we should also consider…','I am not sure that will work because…','Could we look at another option?','I understand the concern. Here is what I suggest.'],
+'Asking for help':['Do you have a few minutes to help me with something?','I am stuck on this issue. Could you take a look?','Could you point me in the right direction?','Would it be possible to extend the deadline by a day?','Thanks for your help, I really appreciate it.'],
+'Interview phrases':['That is a great question.','Let me give you an example.','In my previous project, I was responsible for…','The biggest challenge was…','As a result, we reduced the response time by 40 percent.','Could I take a moment to think about that?'],
+'Small talk':['How was your weekend?','Did you watch the match last night?','Any plans for the long weekend?','The traffic was terrible today.','Have you tried the new place near the office?']};
+
+const GQ=[
+{q:'Choose the correct sentence.',o:['I am having 3.5 years of experience.','I have 3.5 years of experience.','I am having experience of 3.5 years.'],a:1,e:'"Have" for possession is not used in the -ing form. Say "I have…".'},
+{q:'Which is correct?',o:['I have completed it yesterday.','I completed it yesterday.','I have complete it yesterday.'],a:1,e:'With a finished time like "yesterday", use simple past, not present perfect.'},
+{q:'Choose the natural phrase.',o:['Please revert back to me.','Please revert me.','Please get back to me.'],a:2,e:'"Revert" means go back to a previous state. Use "get back to me" or "reply".'},
+{q:'Which is correct?',o:['Let us discuss about the issue.','Let us discuss the issue.','Let us discuss on the issue.'],a:1,e:'"Discuss" takes no preposition. "Talk about" does.'},
+{q:'Best way to introduce yourself:',o:['Myself Karthik.','I am Karthik.','Me Karthik.'],a:1,e:'"Myself X" is not standard. Say "I am…" or "My name is…".'},
+{q:'Which is correct?',o:['He is knowing Java well.','He knows Java well.','He is know Java well.'],a:1,e:'Stative verbs like know, understand, need are not used in -ing form.'},
+{q:'Choose the correct one.',o:['One of my friend works at Zoho.','One of my friends works at Zoho.','One of my friends work at Zoho.'],a:1,e:'"One of my + plural noun" and the verb agrees with "one" → works.'},
+{q:'Which is correct?',o:['I did not went to office.','I did not go to the office.','I did not gone to office.'],a:1,e:'After "did not" use the base verb (go). Also "the office".'},
+{q:'Fill in: I have been working here ___ three years.',o:['since','from','for'],a:2,e:'"For" + a duration; "since" + a starting point (since 2022).'},
+{q:'Natural alternative to "prepone the meeting":',o:['Bring the meeting forward','Pre-move the meeting','Advance back the meeting'],a:0,e:'"Prepone" is understood mostly in India. Globally say "bring forward" or "move up".'},
+{q:'Which is correct?',o:['I saw him today morning.','I saw him this morning.','I saw him at today morning.'],a:1,e:'Use "this morning / this evening", not "today morning".'},
+{q:'Fill in: How do you cope ___ pressure?',o:['up','with','up with'],a:1,e:'The phrase is "cope with". "Cope up" is not standard.'},
+{q:'Which is correct?',o:['Please share the informations.','Please share the information.','Please share an information.'],a:1,e:'"Information" is uncountable — no plural, no "an". Same for software, feedback, advice.'},
+{q:'Choose the correct sentence.',o:['We installed many softwares.','We installed much software.','We installed a lot of software.'],a:2,e:'"Software" is uncountable. Use "a lot of software" or "many tools".'},
+{q:'Which sounds natural to a global listener?',o:['I will be out of station tomorrow.','I will be out of town tomorrow.','I am going out of station tomorrow only.'],a:1,e:'"Out of station" is Indian English. Use "out of town" or "travelling".'},
+{q:'Polite way to ask a name:',o:['What is your good name?','May I know your name?','Tell your name.'],a:1,e:'"Good name" is a direct translation. "May I know your name?" is polite and global.'},
+{q:'Fill in: Each of the developers ___ responsible for testing.',o:['are','is','were'],a:1,e:'"Each" is singular → "is".'},
+{q:'Which is correct?',o:['She suggested me to use Docker.','She suggested that I use Docker.','She suggested me using Docker.'],a:1,e:'"Suggest" does not take "me to". Say "suggested that I use" or "suggested using".'},
+{q:'Which is correct?',o:['Can you explain me the flow?','Can you explain the flow to me?','Can you explain to the flow me?'],a:1,e:'"Explain something to someone".'},
+{q:'Which is correct?',o:['Did you had lunch?','Did you have lunch?','Do you had lunch?'],a:1,e:'After "did", the base form: have.'},
+{q:'Fill in: I am passionate ___ building scalable systems.',o:['in','about','on'],a:1,e:'"Passionate about". Also "interested in", "good at".'},
+{q:'Which is better in an email?',o:['Kindly do the needful.','Please let me know what you need from me.','Do needful asap.'],a:1,e:'"Do the needful" is vague. Say exactly what action you want.'},
+{q:'Fill in: I am working ___ a fintech product.',o:['in','on','at'],a:1,e:'Work ON a product/project, AT a company, IN a team/domain.'},
+{q:'Choose the correct question.',o:['Why you are leaving your job?','Why are you leaving your job?','Why you leaving your job?'],a:1,e:'In questions, the helping verb comes before the subject: "Why ARE you…".'},
+{q:'Which is correct?',o:['I am having a doubt.','I have a question.','I am doubt.'],a:1,e:'In global English, "doubt" means disbelief. Use "I have a question".'},
+{q:'Fill in: The build ___ since morning.',o:['is failing','has been failing','was fail'],a:1,e:'An action that started in the past and continues now → present perfect continuous.'},
+{q:'Choose the correct article.',o:['I am an software engineer.','I am a software engineer.','I am software engineer.'],a:1,e:'"A" before a consonant sound (software). "An" before vowel sounds (an engineer).'},
+{q:'Which is correct?',o:['Return back the laptop.','Return the laptop.','Back return the laptop.'],a:1,e:'"Return" already means "give back". "Return back" repeats the idea.'}];
+
+const VOC=[
+['leverage','to use something to get the best result','We can leverage the existing API instead of writing a new one.'],
+['stakeholder','a person interested in or affected by a project','I shared the demo with all stakeholders.'],
+['bottleneck','the part that slows down the whole process','The database query was the main bottleneck.'],
+['deliverable','a piece of work you must hand over','The main deliverable for this sprint is the payment module.'],
+['escalate','to raise an issue to a higher level','If it is not fixed by noon, we will escalate it.'],
+['prioritize','to decide what is most important and do it first','I prioritized the production bug over the new feature.'],
+['scalable','able to handle growth easily','We designed a scalable microservice architecture.'],
+['mitigate','to make something less serious','We added retries to mitigate the network failures.'],
+['deprecate','to mark something as old and to be removed','This endpoint is deprecated; please use v2.'],
+['bandwidth','time or capacity to do work','I do not have the bandwidth this week, but I can help next week.'],
+['workaround','a temporary way to avoid a problem','Until the patch is ready, here is a workaround.'],
+['proactive','acting early instead of waiting for problems','She was proactive and fixed the issue before the client noticed.'],
+['concise','short and clear','Please keep your update concise.'],
+['trade-off','a balance between two things you cannot have together','There is a trade-off between speed and accuracy.'],
+['ramp up','to learn quickly or increase speed','It took me two weeks to ramp up on the new codebase.'],
+['root cause','the main reason a problem happened','The root cause was a missing index.'],
+['streamline','to make a process simpler and faster','We streamlined the release process with CI/CD.'],
+['feasible','possible and practical to do','Is it feasible to deliver by Friday?'],
+['robust','strong and unlikely to fail','We need robust error handling.'],
+['articulate','to express ideas clearly','He articulated the design very clearly.'],
+['elaborate','to explain in more detail','Could you elaborate on that requirement?'],
+['clarify','to make something clear','Let me clarify the scope before we start.'],
+['initiative','doing something useful without being asked','I took the initiative to automate the tests.'],
+['constraint','a limit or restriction','Our main constraint is the tight deadline.'],
+['iterate','to improve something by repeating steps','We will iterate on the design based on feedback.'],
+['optimize','to make something work as well as possible','I optimized the query and cut the load time by half.'],
+['consensus','general agreement in a group','We reached a consensus on the tech stack.'],
+['transparent','open and honest, easy to see','Let us be transparent with the client about the delay.'],
+['accomplish','to succeed in doing something','We accomplished the migration with zero downtime.'],
+['collaborate','to work together','I collaborated closely with the QA team.'],
+['onboarding','the process of getting a new person started','I helped with onboarding two new joiners.'],
+['turnaround time','the time taken to finish a task and return it','The turnaround time for code reviews is one day.'],
+['heads-up','an early warning or notice','Just a heads-up: the server will restart at 6 PM.'],
+['circle back','to return to a topic later','Let us circle back on this after the release.'],
+['align','to agree and work towards the same goal','Let us align on the requirements first.']];
+
+const TPL={
+'Leave request':'Request leave on {date} for personal reasons, will complete pending work before',
+'Sick leave':'Not feeling well today, taking sick leave, will be available on phone for urgent things',
+'Status update':'Update on my task: finished most of it, remaining testing, expected to complete by tomorrow',
+'Follow-up':'Following up on my previous email about the access request, still waiting',
+'Reschedule meeting':'Need to move our meeting to another time because of a clash, suggest two options',
+'Thank-you after interview':'Thank you for the interview today, enjoyed talking about the role, excited about the opportunity',
+'Ask for a referral':'Ask a former colleague for a referral to an open software engineer role at their company',
+'Running late':'Stuck in traffic, will join the call 10 minutes late'};
+
+/* ---------- state & storage ---------- */
+const LK='speakup_v1';
+const DEF={profile:{name:'',role:'Software Engineer',years:'3.5',company:'',domain:'',stack:'',projects:'',achievements:'',target:'Software Engineer / Senior Software Engineer',targetCo:'',level:'Intermediate',native:'Tamil',goals:'Speak fluently in interviews and team meetings'},settings:{goal:15,rate:0.95,voice:'',times:['08:00','20:30']},vocab:{},history:[]};
+let S=JSON.parse(JSON.stringify(DEF));
+try{const l=JSON.parse(localStorage.getItem(LK)||'null');if(l){S={...S,...l,profile:{...S.profile,...l.profile},settings:{...S.settings,...l.settings}}}}catch(e){}
+const R={db:null,base:null,ready:false,ai:null,tts:null,dict:null,status:'local'};
+function saveLocal(){try{localStorage.setItem(LK,JSON.stringify(S))}catch(e){}}
+async function put(path,doc,obj){saveLocal();if(!R.ready)return;try{await R.db.collection(path).doc(doc).set(obj)}catch(e){console.warn('save',e)}}
+async function del(path,doc){saveLocal();if(!R.ready)return;try{await R.db.collection(path).doc(doc).delete()}catch(e){}}
+const saveProfile=()=>put(R.base,'profile',{v:S.profile});
+const saveSettings=()=>put(R.base,'settings',{v:S.settings});
+const saveWord=w=>put(R.base+'/lists/vocab',encodeURIComponent(w).replace(/\./g,'%2E'),S.vocab[w]);
+function trim(o,n=4000){const s=JSON.stringify(o);return s.length>n?JSON.parse(JSON.stringify(o,(k,v)=>typeof v==='string'&&v.length>600?v.slice(0,600)+'…':v)):o}
+function logH(type,title,score,minutes,detail){const h={id:uid(),type,title,ts:Date.now(),score:score==null?null:Math.round(score),min:minutes||1,detail:trim(detail||{})};S.history.unshift(h);put(R.base+'/lists/history',h.id,h);return h}
+
+async function initCloud(){
+  try{
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user){R.status='local';paintStatus();return}
+    const id=await user.id();R.db=db;R.base='data/users/'+id;
+    const col=db.collection(R.base);
+    const timer=new Promise((_,rej)=>setTimeout(()=>rej('timeout'),10000));
+    const [p,s,h,v]=await Promise.race([Promise.all([col.doc('profile').get(),col.doc('settings').get(),db.collection(R.base+'/lists/history').get(),db.collection(R.base+'/lists/vocab').get()]),timer]);
+    const cached=[p,s].some(x=>x.metadata&&x.metadata.fromCache);
+    if(p.exists)S.profile={...DEF.profile,...p.data().v};
+    if(s.exists)S.settings={...DEF.settings,...s.data().v};
+    const remoteH=h.docs.map(d=>({...d.data()}));
+    const ids=new Set(remoteH.map(x=>x.id));const localOnly=S.history.filter(x=>!ids.has(x.id));
+    S.history=[...remoteH,...localOnly].sort((a,b)=>b.ts-a.ts);
+    v.docs.forEach(d=>{const x=d.data();if(x&&x.w)S.vocab[x.w]={...x}});
+    R.ready=true;R.status='cloud';
+    if(!cached){if(!p.exists&&localStorage.getItem(LK))saveProfile();if(!s.exists&&localStorage.getItem(LK))saveSettings();localOnly.forEach(x=>put(R.base+'/lists/history',x.id,x))}
+    saveLocal();paintStatus();route();
+  }catch(e){console.warn('cloud',e);R.status='local';paintStatus()}
+}
+function paintStatus(){const el=$('#cloudst');const em=window.SpeakupAuth&&window.SpeakupAuth.user&&window.SpeakupAuth.user.email;if(el)el.innerHTML=R.status==='cloud'?'<span class="pill">Synced'+(em?' · '+esc(em):' to your account')+'</span>':'<span class="pill a">Saved on this device</span>'}
+
+/* ---------- AI ---------- */
+async function aiText(input){const s=R.ai||await claude.use('sample');if(!s)throw{code:'unavailable'};R.ai=s;const r=await s(input,{cache:false});return r.text}
+function parseJ(t){try{return JSON.parse(t)}catch(e){}const m=String(t).match(/[\[{][\s\S]*[\]}]/);if(m){try{return JSON.parse(m[0])}catch(e){}}return null}
+async function aiJSON(prompt){const t=await aiText(prompt+'\n\nRespond with ONLY valid JSON, no markdown, no commentary.');const j=parseJ(t);if(!j)throw{code:'parse',message:'Could not read the AI answer'};return j}
+function aiErr(e){const c=e&&e.code;if(c==='not_granted')return 'AI access was declined. Built-in content still works.';if(c==='rate_limited')return 'AI is busy — please wait a minute and try again.';if(c==='offline')return 'No internet connection — AI needs internet. Built-in content still works.';if(c==='unavailable')return window.SpeakupAuth?'AI needs the Firebase setup (see README). Built-in content still works.':'AI is not available in this view. Open the app on claude.ai to use AI features.';return 'AI request failed: '+(e&&e.message||'please try again')}
+const P=()=>{const p=S.profile;return `Learner profile: ${p.name||'the learner'}, ${p.role}, ${p.years} years of experience${p.company?' at '+p.company:''}. Domain: ${p.domain||'IT services/software'}. Tech stack: ${p.stack||'not given'}. Projects: ${p.projects||'not given'}. Achievements: ${p.achievements||'not given'}. Target role: ${p.target}${p.targetCo?' at '+p.targetCo:''}. English level: ${p.level}. Native language: ${p.native}. Goal: ${p.goals}.`};
+
+/* ---------- voice ---------- */
+let speakingBtn=null;
+async function speak(text,btn){
+  try{const t=R.tts;if(t){await t.speak(String(text).slice(0,1900),{rate:+S.settings.rate||1,language:'en',...(S.settings.voice?{voice:S.settings.voice}:{})});return}}catch(e){if(e&&e.code==='busy')toast('Stop the mic first, then play.');else if(!(e&&e.code==='viewer_stopped'))fallbackSpeak(text);return}
+  fallbackSpeak(text);
+}
+function fallbackSpeak(text){try{const u=new SpeechSynthesisUtterance(text);u.lang='en-US';u.rate=+S.settings.rate||1;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){toast('Audio playback is not available here.')}}
+let dictTarget=null,dictBtn=null,dictBase='';
+function wireDict(d){
+  d.onPartial(({text})=>{if(dictTarget)dictTarget.value=(dictBase+' '+text).trim()});
+  d.onFinal(({text})=>{if(dictTarget){dictBase=(dictBase+' '+text).trim();dictTarget.value=dictBase;dictTarget.dispatchEvent(new Event('input',{bubbles:true}))}});
+  d.onState(({state})=>{if(dictBtn)dictBtn.classList.toggle('live',state==='listening');if(state==='idle'&&dictBtn){const cb=dictBtn.dataset.after;dictBtn=null;if(cb&&AFTER[cb])AFTER[cb]()}});
+}
+function micBtn(target,after=''){return R.dict?`<button class="mic" data-act="mic" data-target="${target}" data-after="${after}" aria-label="Speak (voice input)">${svg('mic',24)}</button>`:''}
+const micHint=()=>R.dict?'<p class="sm mute">Tap the red mic and speak. Tap again to stop.</p>':'<p class="sm mute">Tip: on your phone, tap the microphone key on your keyboard to speak instead of typing.</p>';
+const AFTER={};
+
+/* ---------- layout ---------- */
+function paintNav(v){
+  const act=LEARN.includes(v)?'learn':MORE.includes(v)?'more':v;
+  $('#rail').innerHTML=`<div class="brand">${logo()}SpeakUp</div>`+NAV.map(([k,l])=>`<a href="#${k}" class="${k===v?'on':''}">${svg(k)}${l}</a>`).join('')+`<div style="margin-top:auto;padding:10px 8px" id="cloudst"></div>`;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<a href="#${k}" class="${k===act?'on':''}">${svg(k==='learn'?'learn':k)}${l}</a>`).join('');
+  paintStatus();
+}
+function logo(){return `<svg width="34" height="34" viewBox="0 0 34 34"><rect width="34" height="34" rx="10" fill="#e2462b"/><path d="M9 11h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-9l-5 4v-4h-2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z" fill="#fff"/><path d="M13 17h.01M17 17h.01M21 17h.01" stroke="#e2462b" stroke-width="2.6" stroke-linecap="round"/></svg>`}
+const VIEWS={};
+function route(){const v=(location.hash||'#home').slice(1);const f=VIEWS[v]?v:'home';paintNav(f);VIEWS[f]();window.scrollTo(0,0)}
+window.addEventListener('hashchange',route);
+const go=v=>{if(location.hash==='#'+v)route();else location.hash=v};
+const M=html=>{$('#main').innerHTML=html};
+
+/* ---------- stats ---------- */
+function dayMins(k){return S.history.filter(h=>dkey(h.ts)===k).reduce((a,h)=>a+(h.min||0),0)}
+function streak(){const days=new Set(S.history.map(h=>dkey(h.ts)));let n=0;const d=new Date();if(!days.has(dkey(d)))d.setDate(d.getDate()-1);while(days.has(dkey(d))){n++;d.setDate(d.getDate()-1)}return n}
+function avgScore(type){const a=S.history.filter(h=>h.score!=null&&(!type||h.type===type)).slice(0,10);return a.length?Math.round(a.reduce((s,h)=>s+h.score,0)/a.length):null}
+const TYPEN={talk:'AI Talk',interview:'Interview',drill:'Speak drill',vocab:'Vocabulary',quiz:'Quiz',message:'Message',intro:'Self-intro'};
+const TYPEI={talk:'talk',interview:'interview',drill:'drills',vocab:'vocab',quiz:'quiz',message:'messages',intro:'profile'};
+
+/* ---------- HOME ---------- */
+VIEWS.home=()=>{
+  const p=S.profile,tm=dayMins(today()),g=+S.settings.goal||15,pct=Math.min(1,tm/g);
+  const hr=new Date().getHours(),greet=hr<12?'Good morning':hr<17?'Good afternoon':'Good evening';
+  const days=[...Array(7)].map((_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return d});
+  const mx=Math.max(g,...days.map(d=>dayMins(dkey(d))));
+  const wi=Math.floor(Date.now()/864e5)%VOC.length,w=VOC[wi];
+  const due=nextReminder();const doneToday=tm>0;
+  const C=2*Math.PI*42;
+  M(`${!doneToday&&due.passed?`<div class="banner"><div><b>Practice reminder</b><div class="sm">It is past your ${esc(due.passed)} practice time. Five minutes now keeps your streak alive.</div></div><a class="btn p sm" href="#talk">Start talking</a></div>`:''}
+  <div class="hero">
+    <div class="hcard"><p class="mute sm" style="margin:0">${greet}${p.name?', '+esc(p.name):''}</p><h1>Let's speak English with confidence today.</h1>
+    <div class="row" style="margin-top:14px"><a class="btn p" href="#talk">${svg('talk')}Start AI talk</a><a class="btn" href="#interview" style="background:transparent;color:var(--bg);border-color:light-dark(#3a4651,#c9d1d8)">Interview practice</a></div></div>
+    <div class="card" style="margin:0"><div class="ring"><svg width="104" height="104" viewBox="0 0 104 104" role="img" aria-label="${tm} of ${g} minutes today"><circle cx="52" cy="52" r="42" fill="none" stroke="var(--line)" stroke-width="10"/><circle cx="52" cy="52" r="42" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}" transform="rotate(-90 52 52)"/><text x="52" y="50" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)">${tm}</text><text x="52" y="68" text-anchor="middle" font-size="12" fill="var(--mute)">of ${g} min</text></svg>
+    <div><h3>Today's goal</h3><p class="sm mute">${tm>=g?'Goal reached — great work!':`${g-tm} more minutes to reach your daily goal.`}</p><a class="btn sm" href="#reminders">Change goal</a></div></div></div>
+  </div>
+  <div class="stats" style="margin-bottom:14px"><div class="stat"><b>${streak()}🔥</b><span>day streak</span></div><div class="stat"><b>${S.history.length}</b><span>sessions done</span></div><div class="stat"><b>${avgScore()??'–'}</b><span>avg. score (last 10)</span></div></div>
+  <div class="g2">
+    <div class="card"><h3>Last 7 days</h3><div class="bars">${days.map(d=>{const m=dayMins(dkey(d));return `<div class="bar ${dkey(d)===today()?'today':''}"><span>${m||''}</span><i style="height:${Math.max(3,m/mx*90)}%"></i><span>${d.toLocaleDateString([], {weekday:'short'}).slice(0,2)}</span></div>`}).join('')}</div><p class="sm mute" style="margin-top:8px">Minutes practised per day.</p></div>
+    <div class="card wod"><p class="sm mute" style="margin:0">Word of the day</p><h2 style="margin:4px 0">${esc(w[0])}</h2><p>${esc(w[1])}</p><p class="mute"><i>"${esc(w[2])}"</i></p><div class="row"><button class="btn sm" data-act="say" data-text="${esc(w[0]+'. '+w[2])}">${svg('play',16)}Listen</button><a class="btn sm" href="#vocab">Review words</a></div></div>
+  </div>
+  <h2 style="margin-top:10px">Practise</h2>
+  <div class="grid">${[['talk','AI conversation','Role-play office situations with instant corrections'],['interview','Interview prep','Questions built from your experience'],['drills','Speak drills','Pronunciation for Tamil speakers & shadowing'],['vocab','Vocabulary','Flashcards with spaced repetition'],['quiz','Quiz & tests','Grammar, AI quizzes and weekly test'],['messages','Email, WhatsApp, SMS','Write professional messages with AI'],['history','History & progress','Every session, score and mistake'],['profile','My experience','Set details used for interviews']].map(([k,t,d],i)=>`<a class="tile" href="#${k}"><div class="ico ${i%2?'t':''}">${svg(k)}</div><b>${t}</b><span>${d}</span></a>`).join('')}</div>
+  ${!S.profile.projects?`<div class="banner" style="margin-top:14px;background:var(--tl2)"><div><b>Add your work experience</b><div class="sm">Interview questions and model answers get much better when the app knows your projects and tech stack.</div></div><a class="btn t sm" href="#profile">Set up profile</a></div>`:''}`);
+};
+VIEWS.learn=()=>{M(`<h1>Learn</h1><p class="mute">Short daily practice builds fluency faster than long weekly sessions.</p><div class="grid">${[['drills','Speak drills','Pronunciation, shadowing and office phrases'],['vocab','Vocabulary','Flashcards, word of the day, add your own words'],['quiz','Quiz & tests','Grammar quiz, AI quiz on any topic, weekly test']].map(([k,t,d])=>`<a class="tile" href="#${k}"><div class="ico">${svg(k)}</div><b>${t}</b><span>${d}</span></a>`).join('')}</div>`)};
+VIEWS.more=()=>{M(`<h1>More</h1><div class="grid">${[['messages','Email, WhatsApp & SMS','Write and send professional messages'],['reminders','Reminders & goal','Daily practice times on your phone calendar'],['history','History & progress','Review all past activity'],['profile','My profile','Experience details and settings']].map(([k,t,d])=>`<a class="tile" href="#${k}"><div class="ico t">${svg(k)}</div><b>${t}</b><span>${d}</span></a>`).join('')}</div><div class="card" style="margin-top:14px"><div id="cloudst"></div><p class="sm mute" style="margin:8px 0 0">${window.SpeakupAuth?'AI: Google Gemini through your free Firebase project. Your data is saved to your Google account and syncs between the website and the Android app.':'AI features run through your Claude account — no subscription or API key needed.'}</p></div>`);paintStatus()};
+
+/* ---------- TALK ---------- */
+let T=null;
+VIEWS.talk=()=>{
+  if(T&&T.msgs.length)return talkRender();
+  M(`<h1>AI conversation</h1><p class="mute">Pick a situation. The AI plays the other person, keeps the talk going, and gently corrects your English after each message.</p>
+  <div class="grid">${SCN.map(s=>`<button class="tile" data-act="talkStart" data-id="${s.id}"><div class="ico">${svg('talk')}</div><b>${s.t}</b><span>${s.d}</span></button>`).join('')}</div>
+  <div class="card" style="margin-top:14px"><h3>Your own situation</h3><label for="cust">Describe who the AI should be</label><input id="cust" placeholder="e.g. A team lead asking why I want to switch teams"><div class="row" style="margin-top:10px"><button class="btn p" data-act="talkStart" data-id="custom">Start custom talk</button></div></div>`);
+};
+async function talkStart(id){
+  const sc=id==='custom'?{id:'custom',t:'Custom: '+($('#cust').value||'conversation'),r:$('#cust').value||'a friendly conversation partner'}:SCN.find(s=>s.id===id);
+  if(id==='custom'&&!$('#cust').value.trim())return toast('Describe the situation first.');
+  T={sc,msgs:[],start:Date.now(),busy:true,corr:[]};talkRender();
+  try{const j=await aiJSON(talkSys()+'\n\nStart the conversation now with a natural opening line in your role (1-2 sentences, ending with a question). Use the JSON format with correction null.');T.msgs.push({role:'assistant',content:j.reply||'Hello! Shall we begin?'})}
+  catch(e){T.msgs.push({role:'assistant',content:'Hi! '+ (sc.id==='standup'?'Can you give us your update — what did you do yesterday?':'How are you doing today?'),err:aiErr(e)})}
+  T.busy=false;talkRender();
+}
+const talkSys=()=>`You are an English speaking coach doing a role-play. Your role: ${T.sc.r}. ${P()}
+Rules: stay in role; use simple, natural, professional English; keep every reply short (1-3 sentences); always end with one question so the learner keeps speaking. Also check the learner's LATEST message for grammar, word choice, and Indian-English expressions that may confuse global listeners.
+Return JSON: {"reply":"your in-role reply","correction":null or {"better":"natural corrected version of the learner's whole message","note":"why, max 20 words, simple words"}}. Give a correction only if there is a real mistake or a clearly more natural phrasing.`;
+function talkRender(){
+  M(`<div class="row" style="justify-content:space-between"><div><p class="sm mute" style="margin:0">AI conversation</p><h2 style="margin:0">${esc(T.sc.t)}</h2></div><div class="row"><button class="btn sm" data-act="talkEnd" ${T.msgs.length<3||T.busy?'disabled':''}>Finish & get score</button><button class="btn sm" data-act="talkQuit">Exit</button></div></div>
+  <div class="chat" id="chat">${T.msgs.map((m,i)=>m.role==='assistant'?`<div class="msg ai">${esc(m.content)}<br><button class="say" data-act="say" data-text="${esc(m.content)}">▶ Listen</button>${m.err?`<div class="sm" style="color:var(--acc)">${esc(m.err)}</div>`:''}</div>`:`<div class="msg me">${esc(m.content)}</div>${m.corr?`<div class="corr"><b>Better:</b> ${esc(m.corr.better)}<br><span class="mute">${esc(m.corr.note||'')}</span> <button class="say" data-act="say" data-text="${esc(m.corr.better)}">▶ Say it</button></div>`:''}`).join('')}${T.busy?'<div class="msg ai"><span class="spin"></span></div>':''}</div>
+  ${T.report?talkReport():`<div class="composer"><textarea id="tin" placeholder="Speak or type your reply…" rows="2"></textarea>${micBtn('tin')}<button class="send" data-act="talkSend" aria-label="Send">${svg('send',22)}</button></div>${micHint()}`}`);
+  const c=$('#chat');if(c)c.scrollTop=c.scrollHeight;
+  const ti=$('#tin');if(ti)ti.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();talkSend()}});
+}
+async function talkSend(){
+  const ti=$('#tin');const text=ti.value.trim();if(!text||T.busy)return;
+  if(R.dict&&dictBtn)try{await R.dict.stop()}catch(e){}
+  T.msgs.push({role:'user',content:text});T.busy=true;talkRender();
+  const conv=[{role:'user',content:talkSys()+'\n\nBegin.'},...T.msgs.map((m,i)=>({role:m.role,content:m.role==='assistant'?m.content:m.content}))];
+  conv[conv.length-1]={role:'user',content:text+'\n\n(Reply in the JSON format described at the start.)'};
+  const fixed=[];conv.forEach(m=>{if(fixed.length&&fixed[fixed.length-1].role===m.role)fixed[fixed.length-1].content+='\n'+m.content;else fixed.push({...m})});
+  try{const t=await aiText(fixed);const j=parseJ(t)||{reply:t};const u=T.msgs[T.msgs.length-1];if(j.correction&&j.correction.better)u.corr=j.correction;T.msgs.push({role:'assistant',content:j.reply||'Could you tell me more?'})}
+  catch(e){T.msgs.push({role:'assistant',content:'(Could not reach the AI.)',err:aiErr(e)})}
+  T.busy=false;talkRender();
+}
+async function talkEnd(){
+  T.busy=true;talkRender();
+  const tr=T.msgs.map(m=>(m.role==='user'?'LEARNER: ':'PARTNER: ')+m.content).join('\n');
+  let j;
+  try{j=await aiJSON(`You are an English speaking examiner. ${P()}\nScenario: ${T.sc.t}.\nTranscript:\n${tr}\n\nEvaluate ONLY the learner's English. Return JSON: {"fluency":0-100,"grammar":0-100,"vocabulary":0-100,"overall":0-100,"summary":"2 sentences, encouraging and honest","mistakes":[{"you":"exact learner phrase","better":"corrected"}] (max 6),"phrases":["3-5 useful phrases for this situation"],"next":"one specific thing to practise next"}`)}
+  catch(e){const n=T.msgs.filter(m=>m.corr).length,u=T.msgs.filter(m=>m.role==='user').length;const g=Math.max(40,100-Math.round(n/u*50));j={fluency:null,grammar:g,vocabulary:null,overall:g,summary:'AI scoring was unavailable, so this score is based on how many messages needed corrections.',mistakes:T.msgs.filter(m=>m.corr).map(m=>({you:m.content,better:m.corr.better})),phrases:[],next:'Keep practising daily.'}}
+  T.report=j;T.busy=false;
+  logH('talk',T.sc.t,j.overall,mins(T.start),{report:j,transcript:T.msgs.map(m=>({r:m.role,c:m.content,b:m.corr&&m.corr.better}))});
+  talkRender();toast('Session saved to history');
+}
+function scoreBox(o){return `<div class="score">${o.map(([l,v])=>`<div><b>${v==null?'–':Math.round(v)}</b><span class="sm mute">${l}</span></div>`).join('')}</div>`}
+function talkReport(){const j=T.report;return `<div class="card" style="margin-top:14px"><h2>Your session report</h2>${scoreBox([['Overall',j.overall],['Fluency',j.fluency],['Grammar',j.grammar],['Vocabulary',j.vocabulary]])}<p>${esc(j.summary)}</p>
+${(j.mistakes||[]).length?`<h3>Fix these</h3>${j.mistakes.map(m=>`<div class="sent"><div class="mute sm">You said: ${esc(m.you)}</div><div class="tx">${esc(m.better)}</div><button class="say" data-act="say" data-text="${esc(m.better)}">▶ Listen</button></div>`).join('')}`:''}
+${(j.phrases||[]).length?`<h3>Useful phrases</h3><ul class="clean">${j.phrases.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}<p><b>Next:</b> ${esc(j.next||'')}</p><div class="row"><button class="btn p" data-act="talkQuit">New conversation</button><a class="btn" href="#history">View history</a></div></div>`}
+
+/* ---------- INTERVIEW ---------- */
+let IV=null;
+const ROUNDS={intro:'Self-introduction',hr:'HR / behavioural',tech:'Technical (from your stack)',project:'Project deep-dive',situational:'Situational / manager',mixed:'Full mock interview (mixed)'};
+VIEWS.interview=()=>{
+  if(IV&&IV.qs.length)return ivRender();
+  const p=S.profile;
+  M(`<h1>Interview preparation</h1><p class="mute">Questions are generated from your experience. Answer by speaking, then get a score, corrections and a model answer you can practise aloud.</p>
+  <div class="card"><div class="row" style="justify-content:space-between"><div><b>${esc(p.role)} · ${esc(p.years)} yrs${p.company?' · '+esc(p.company):''}</b><div class="sm mute">${esc(p.stack||'Add your tech stack in your profile')}</div></div><a class="btn sm" href="#profile">Edit experience</a></div></div>
+  <div class="card"><label for="ivt">Round type</label><select id="ivt">${Object.entries(ROUNDS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select>
+  <div class="g2"><div><label for="ivd">Difficulty</label><select id="ivd"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div><div><label for="ivn">Number of questions</label><select id="ivn"><option>3</option><option selected>5</option><option>8</option><option>10</option></select></div></div>
+  <label for="ivc">Company / job description (optional)</label><textarea id="ivc" rows="3" placeholder="Paste the job description or company name to get tailored questions">${esc(p.targetCo)}</textarea>
+  <div class="row" style="margin-top:12px"><button class="btn p" data-act="ivStart">Generate questions</button><button class="btn" data-act="ivIntro">Build my "Tell me about yourself"</button></div></div>
+  <div id="ivx"></div>`);
+};
+function ivFallback(type,n){const p=S.profile,st=(p.stack||'your main technology').split(/[,/]/)[0].trim();const bank={
+ intro:['Tell me about yourself.','Walk me through your resume.','What are your strengths?','Why should we hire you?','Where do you see yourself in five years?'],
+ hr:['Why are you looking for a change?','Tell me about a time you handled a conflict in your team.','Describe a mistake you made and what you learned.','How do you handle tight deadlines?','What is your notice period and expected CTC?','What do you know about our company?'],
+ tech:[`Explain how you have used ${st} in your project.`,'How do you debug a production issue?','Explain the difference between a process and a thread.','How do you design a REST API? What makes it good?','How do you make sure your code is testable?','What happens when you type a URL into a browser?'],
+ project:['Explain the architecture of your current project.','What was the most challenging feature you built?','How did you improve performance in your project?','What would you change if you rebuilt the project?','How do you deploy your application?'],
+ situational:['Your manager gives you an unrealistic deadline. What do you do?','A teammate is not completing their tasks. How do you handle it?','You find a critical bug just before release. What do you do?','The client changes requirements in the middle of a sprint. How do you respond?','How do you explain a technical issue to a non-technical person?']};
+ const all=type==='mixed'?[...bank.intro.slice(0,2),...bank.tech.slice(0,2),...bank.project.slice(0,2),...bank.hr.slice(0,2),...bank.situational.slice(0,2)]:bank[type];return all.slice(0,n).map(q=>({q,tip:'Use the STAR method: Situation, Task, Action, Result.'}))}
+async function ivStart(){
+  const type=$('#ivt').value,diff=$('#ivd').value,n=+$('#ivn').value,jd=$('#ivc').value.trim();
+  $('#ivx').innerHTML='<div class="card"><span class="spin"></span> Preparing your interview…</div>';
+  let qs,note='';
+  try{const j=await aiJSON(`You are a senior interviewer at a product/IT company. ${P()}\n${jd?'Target company / JD: '+jd+'\n':''}Create ${n} ${diff.toLowerCase()} interview questions for a "${ROUNDS[type]}" round, tailored to this candidate's experience, projects and stack. Return JSON {"questions":[{"q":"question","tip":"one-line hint on what a strong answer covers"}]}`);qs=(j.questions||[]).slice(0,n)}catch(e){note=aiErr(e)+' Using the built-in question bank.'}
+  if(!qs||!qs.length)qs=ivFallback(type,n);
+  IV={type,diff,qs,idx:0,ans:[],fb:[],start:Date.now(),note};ivRender();
+}
+function ivRender(){
+  const q=IV.qs[IV.idx],fb=IV.fb[IV.idx],done=IV.idx>=IV.qs.length;
+  if(done)return ivFinish();
+  M(`<div class="row" style="justify-content:space-between"><div><p class="sm mute" style="margin:0">${esc(ROUNDS[IV.type])} · ${esc(IV.diff)}</p><h2 style="margin:0">Question ${IV.idx+1} of ${IV.qs.length}</h2></div><button class="btn sm" data-act="ivQuit">Exit</button></div>
+  <div class="meter" style="margin:12px 0"><i style="width:${IV.idx/IV.qs.length*100}%"></i></div>
+  ${IV.note?`<p class="sm" style="color:var(--warn)">${esc(IV.note)}</p>`:''}
+  <div class="card"><h2>${esc(q.q)}</h2><button class="say" data-act="say" data-text="${esc(q.q)}">▶ Hear the interviewer</button><p class="sm mute" style="margin-top:8px">Hint: ${esc(q.tip||'')}</p></div>
+  ${fb?ivFb(fb):`<div class="composer"><textarea id="ain" rows="4" placeholder="Speak your answer as you would in the interview…">${esc(IV.ans[IV.idx]||'')}</textarea>${micBtn('ain')}</div>${micHint()}<div class="row"><button class="btn p" data-act="ivCheck">Check my answer</button><button class="btn" data-act="ivSkip">Skip</button></div>`}`);
+}
+async function ivCheck(){
+  const a=$('#ain').value.trim();if(!a)return toast('Speak or type your answer first.');
+  if(R.dict&&dictBtn)try{await R.dict.stop()}catch(e){}
+  IV.ans[IV.idx]=a;const box=document.createElement('div');box.className='card';box.innerHTML='<span class="spin"></span> Reviewing your answer…';$('#main').appendChild(box);
+  try{IV.fb[IV.idx]=await aiJSON(`You are an interview coach for Indian IT professionals. ${P()}\nQuestion: ${IV.qs[IV.idx].q}\nCandidate's spoken answer (from speech-to-text, ignore punctuation): ${a}\nReturn JSON {"score":0-100 (content + English together),"english":0-100,"content":0-100,"strengths":["max 3"],"improve":["max 3, specific"],"corrected":"the candidate's own answer with grammar and word choice fixed, same meaning","model":"a strong first-person sample answer of 80-130 words using their real profile details, simple spoken English","phrases":["3 useful phrases"]}`)}
+  catch(e){IV.fb[IV.idx]={score:null,english:null,content:null,strengths:[],improve:[aiErr(e)],corrected:a,model:'',phrases:[]}}
+  ivRender();
+}
+function ivFb(f){return `<div class="card"><div class="sent"><div class="sm mute">Your answer</div>${esc(IV.ans[IV.idx])}</div>${scoreBox([['Overall',f.score],['English',f.english],['Content',f.content],['Words',words(IV.ans[IV.idx]).length]])}
+${(f.strengths||[]).length?`<h3>What went well</h3><ul class="clean">${f.strengths.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+${(f.improve||[]).length?`<h3>Improve</h3><ul class="clean">${f.improve.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+${f.corrected?`<h3>Your answer, corrected</h3><div class="sent">${esc(f.corrected)}<br><button class="say" data-act="say" data-text="${esc(f.corrected)}">▶ Listen</button></div>`:''}
+${f.model?`<h3>Model answer to practise aloud</h3><div class="sent">${esc(f.model)}<br><button class="say" data-act="say" data-text="${esc(f.model)}">▶ Listen</button></div>`:''}
+${(f.phrases||[]).length?`<h3>Phrases to use</h3><ul class="clean">${f.phrases.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}
+<div class="row"><button class="btn" data-act="ivRetry">Try again</button><button class="btn p" data-act="ivNext">${IV.idx+1<IV.qs.length?'Next question':'Finish interview'}</button></div></div>`}
+function ivFinish(){
+  if(!IV.saved){const sc=IV.fb.filter(f=>f&&f.score!=null).map(f=>f.score);IV.avg=sc.length?sc.reduce((a,b)=>a+b,0)/sc.length:null;
+   logH('interview',ROUNDS[IV.type]+' ('+IV.diff+')',IV.avg,mins(IV.start),{items:IV.qs.map((q,i)=>({q:q.q,a:IV.ans[i]||'(skipped)',score:IV.fb[i]&&IV.fb[i].score,corrected:IV.fb[i]&&IV.fb[i].corrected,model:IV.fb[i]&&IV.fb[i].model}))});IV.saved=true;toast('Interview saved to history')}
+  M(`<h1>Interview complete</h1><div class="card">${scoreBox([['Average',IV.avg],['Answered',IV.ans.filter(Boolean).length],['Questions',IV.qs.length],['Minutes',mins(IV.start)]])}
+  ${IV.qs.map((q,i)=>`<div class="sent"><b>${i+1}. ${esc(q.q)}</b><div class="sm mute">${IV.fb[i]&&IV.fb[i].score!=null?'Score '+IV.fb[i].score:'Not scored'}</div></div>`).join('')}
+  <div class="row" style="margin-top:10px"><button class="btn p" data-act="ivQuit">Practise another round</button><a class="btn" href="#history">Review in history</a></div></div>`);
+}
+async function ivIntro(){
+  const x=$('#ivx');x.innerHTML='<div class="card"><span class="spin"></span> Writing your introduction…</div>';const p=S.profile;let t;
+  try{t=await aiText(`${P()}\nWrite a natural spoken "Tell me about yourself" answer for a job interview, 120-160 words, first person, simple clear English that is easy for a ${p.native} speaker to say aloud. Structure: present role and experience, key projects and tech with one measurable result, strengths, why looking for this new role. Use only the details given; where a detail is missing, keep it general. Output only the answer text.`)}
+  catch(e){t=`Good morning, and thank you for this opportunity. My name is ${p.name||'[your name]'}, and I am a ${p.role} with ${p.years} years of experience${p.company?' at '+p.company:''}. ${p.domain?'I work in the '+p.domain+' domain. ':''}${p.stack?'My main skills are '+p.stack+'. ':''}${p.projects?'Recently, I worked on '+p.projects.split(/\n/)[0]+'. ':''}I enjoy solving problems, I learn new technologies quickly, and I work well with my team. Now I am looking for a role where I can take more ownership and grow as an engineer, and I believe this position is a great fit for me.`;x.innerHTML=`<p class="sm" style="color:var(--warn)">${esc(aiErr(e))} Built from a template instead.</p>`}
+  x.innerHTML+=`<div class="card"><h3>Your self-introduction</h3><div class="sent">${esc(t)}</div><div class="row"><button class="btn" data-act="say" data-text="${esc(t)}">${svg('play',16)}Listen</button><button class="btn" data-act="copy" data-text="${esc(t)}">Copy</button><button class="btn p" data-act="ivIntroPractice">Practise saying it</button></div></div>`;
+  ivIntro.last=t;logH('intro','Self-introduction script',null,1,{text:t});
+}
+
+/* ---------- DRILLS ---------- */
+let D={g:0,start:Date.now(),res:{}};
+VIEWS.drills=()=>{
+  const g=DRILL[D.g];
+  M(`<h1>Speak drills</h1><p class="mute">Listen, repeat, and let the app check how closely you matched. These target sounds Tamil speakers often find tricky.</p>
+  <div class="chips" role="tablist">${DRILL.map((d,i)=>`<button class="chip ${i===D.g?'on':''}" data-act="drG" data-i="${i}">${d.t}</button>`).join('')}</div>
+  <div class="card" style="margin-top:12px"><h2>${esc(g.t)}</h2><p>${esc(g.tip)}</p>
+  ${g.s.map((s,i)=>{const r=D.res[D.g+'-'+i];return `<div class="sent"><div class="tx">${esc(s)}</div><div class="row" style="margin-top:8px"><button class="btn sm" data-act="sayr" data-text="${esc(s)}" data-r="0.75">${svg('play',16)}Slow</button><button class="btn sm" data-act="say" data-text="${esc(s)}">${svg('play',16)}Normal</button></div>
+   <div class="composer" style="position:static;background:none"><textarea id="dr${i}" rows="1" style="min-height:48px" placeholder="Now say it…">${esc(r?r.said:'')}</textarea>${micBtn('dr'+i,'drScore'+i)}<button class="btn sm" data-act="drScore" data-i="${i}">Check</button></div>
+   ${r?`<div class="row sm" style="margin-top:6px"><span class="pill ${r.pct>=80?'':'a'}">${r.pct}% match</span><span class="mute">${r.pct>=90?'Excellent!':r.pct>=70?'Good — try once more for clarity.':'Listen again in slow mode, then repeat in chunks.'}</span></div>`:''}</div>`}).join('')}
+  ${micHint()}</div>
+  <div class="card"><h2>Office phrasebook</h2><p class="mute sm">Tap to hear, then repeat out loud (shadowing).</p>${Object.entries(PHRASES).map(([c,l])=>`<details><summary style="font-weight:700;padding:10px 0;cursor:pointer;min-height:44px">${c}</summary>${l.map(x=>`<div class="row" style="justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)"><span>${esc(x)}</span><button class="btn sm" data-act="say" data-text="${esc(x)}" aria-label="Listen">${svg('play',16)}</button></div>`).join('')}</details>`).join('')}</div>`);
+  DRILL[D.g].s.forEach((_,i)=>{AFTER['drScore'+i]=()=>drScore(i)});
+};
+function drScore(i){const el=$('#dr'+i);if(!el||!el.value.trim())return;const s=DRILL[D.g].s[i];const pct=matchPct(s,el.value);D.res[D.g+'-'+i]={said:el.value,pct};
+  const done=DRILL[D.g].s.map((_,k)=>D.res[D.g+'-'+k]).filter(Boolean);
+  if(done.length===DRILL[D.g].s.length&&!D['saved'+D.g]){D['saved'+D.g]=1;logH('drill',DRILL[D.g].t,done.reduce((a,r)=>a+r.pct,0)/done.length,mins(D.start),{items:DRILL[D.g].s.map((x,k)=>({target:x,said:D.res[D.g+'-'+k].said,pct:D.res[D.g+'-'+k].pct}))});toast('Drill saved to history');D.start=Date.now()}
+  VIEWS.drills()}
+
+/* ---------- VOCAB ---------- */
+const IV_DAYS=[0,1,2,4,8,16,32];
+function allWords(){const m={};VOC.forEach(([w,mn,ex])=>m[w]={w,m:mn,ex,box:0,due:0,custom:false});Object.values(S.vocab).forEach(x=>m[x.w]={...m[x.w],...x});return Object.values(m)}
+let V={q:[],i:0,show:false,start:0,stats:{again:0,good:0,easy:0}};
+VIEWS.vocab=()=>{
+  const all=allWords(),now=Date.now(),due=all.filter(x=>(x.due||0)<=now),learned=all.filter(x=>x.box>=3).length;
+  if(V.q.length&&V.i<V.q.length)return vRev();
+  M(`<h1>Vocabulary</h1><p class="mute">Spaced repetition: words you know come back less often; words you miss come back sooner.</p>
+  <div class="stats" style="margin-bottom:14px"><div class="stat"><b>${all.length}</b><span>words</span></div><div class="stat"><b>${due.length}</b><span>due now</span></div><div class="stat"><b>${learned}</b><span>learned</span></div></div>
+  <div class="row" style="margin-bottom:14px"><button class="btn p" data-act="vStart" ${due.length?'':'disabled'}>Review ${Math.min(20,due.length)} cards</button></div>
+  <div class="card"><h3>Add a word or phrase</h3><div class="g2"><div><label for="nw">Word</label><input id="nw" placeholder="e.g. tentative"></div><div><label for="nm">Meaning (leave blank for AI)</label><input id="nm"></div></div><label for="ne">Example (optional)</label><input id="ne"><div class="row" style="margin-top:10px"><button class="btn t" data-act="vAdd">Add word</button></div></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><h3 style="margin:0">All words</h3><input id="vs" placeholder="Search" style="max-width:220px"></div><div id="vl"></div></div>`);
+  const draw=()=>{const q=($('#vs').value||'').toLowerCase();$('#vl').innerHTML=all.filter(x=>!q||x.w.includes(q)||x.m.toLowerCase().includes(q)).sort((a,b)=>a.w.localeCompare(b.w)).map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)"><div class="row" style="justify-content:space-between"><b>${esc(x.w)}</b><span class="row"><span class="pill ${x.box>=3?'':'a'}">${x.box>=3?'learned':'level '+(x.box||0)}</span><button class="btn sm" data-act="say" data-text="${esc(x.w+'. '+x.ex)}" aria-label="Listen">${svg('play',16)}</button>${x.custom?`<button class="btn sm" data-act="vDel" data-w="${esc(x.w)}">Delete</button>`:''}</span></div><div class="sm">${esc(x.m)}</div><div class="sm mute"><i>${esc(x.ex)}</i></div></div>`).join('')};
+  $('#vs').addEventListener('input',draw);draw();
+};
+function vRev(){const c=V.q[V.i];M(`<div class="row" style="justify-content:space-between"><h2 style="margin:0">Card ${V.i+1} of ${V.q.length}</h2><button class="btn sm" data-act="vStop">Stop</button></div><div class="meter" style="margin:12px 0"><i style="width:${V.i/V.q.length*100}%"></i></div>
+ <div class="flash" data-act="vFlip"><div class="w">${esc(c.w)}</div>${V.show?`<p style="font-size:18px">${esc(c.m)}</p><p class="mute"><i>${esc(c.ex)}</i></p>`:'<p class="mute">Say a sentence using this word, then tap to reveal.</p>'}</div>
+ <div class="row" style="margin-top:12px;justify-content:center"><button class="btn" data-act="say" data-text="${esc(c.w+'. '+(V.show?c.ex:''))}">${svg('play',16)}Listen</button></div>
+ ${V.show?`<div class="row" style="margin-top:12px;justify-content:center"><button class="btn" data-act="vRate" data-r="again">Again</button><button class="btn t" data-act="vRate" data-r="good">Good</button><button class="btn p" data-act="vRate" data-r="easy">Easy</button></div>`:''}`)}
+function vRate(r){const c=V.q[V.i];let b=c.box||0;b=r==='again'?0:r==='good'?Math.min(6,b+1):Math.min(6,b+2);const d=r==='again'?10*60e3:IV_DAYS[b]*864e5;S.vocab[c.w]={w:c.w,m:c.m,ex:c.ex,box:b,due:Date.now()+d,custom:!!c.custom};saveWord(c.w);V.stats[r]++;V.i++;V.show=false;
+ if(V.i>=V.q.length){const n=V.q.length;logH('vocab','Flashcard review ('+n+' cards)',Math.round((V.stats.good+V.stats.easy)/n*100),mins(V.start),{...V.stats,words:V.q.map(x=>x.w)});toast('Review saved');V.q=[];}
+ VIEWS.vocab()}
+async function vAdd(){const w=$('#nw').value.trim().toLowerCase();if(!w)return toast('Type a word first.');let m=$('#nm').value.trim(),ex=$('#ne').value.trim();
+ if(!m){toast('Asking AI for meaning…');try{const j=await aiJSON(`Explain the English word or phrase "${w}" for an Indian software engineer learning English. JSON {"m":"simple meaning, max 15 words","ex":"one natural workplace example sentence"}`);m=j.m;ex=ex||j.ex}catch(e){return toast(aiErr(e))}}
+ S.vocab[w]={w,m,ex:ex||'',box:0,due:0,custom:true};saveWord(w);toast('Added "'+w+'"');VIEWS.vocab()}
+
+/* ---------- QUIZ ---------- */
+let Q=null;
+VIEWS.quiz=()=>{
+  if(Q&&Q.i<Q.items.length)return qRender();
+  M(`<h1>Quiz & tests</h1><p class="mute">Fix the mistakes that interviewers notice most.</p>
+  <div class="grid"><button class="tile" data-act="qStart" data-k="grammar"><div class="ico">${svg('quiz')}</div><b>Quick grammar quiz</b><span>10 questions on common Indian-English errors</span></button>
+  <button class="tile" data-act="qStart" data-k="vocab"><div class="ico t">${svg('vocab')}</div><b>Vocabulary quiz</b><span>10 workplace words — pick the meaning</span></button>
+  <button class="tile" data-act="qStart" data-k="weekly"><div class="ico">${svg('history')}</div><b>Weekly test</b><span>20 mixed questions to track progress</span></button></div>
+  <div class="card" style="margin-top:14px"><h3>AI quiz on any topic</h3><div class="g2"><div><label for="qt">Topic</label><input id="qt" placeholder="e.g. tenses, prepositions, phrasal verbs for meetings"></div><div><label for="ql">Level</label><select id="ql"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option></select></div></div><div class="row" style="margin-top:10px"><button class="btn p" data-act="qStart" data-k="ai">Create quiz</button></div></div>`);
+};
+function vocabQs(n){const all=VOC.map(v=>({w:v[0],m:v[1]}));return shuffle(all).slice(0,n).map(x=>{const o=shuffle([x.m,...shuffle(all.filter(y=>y.w!==x.w)).slice(0,3).map(y=>y.m)]);return {q:`What does "${x.w}" mean?`,o,a:o.indexOf(x.m),e:`"${x.w}" means ${x.m}.`}})}
+async function qStart(k){
+  let items,title;
+  if(k==='grammar'){items=shuffle(GQ).slice(0,10);title='Grammar quiz'}
+  else if(k==='vocab'){items=vocabQs(10);title='Vocabulary quiz'}
+  else if(k==='weekly'){items=shuffle([...shuffle(GQ).slice(0,12),...vocabQs(8)]);title='Weekly test'}
+  else{const t=$('#qt').value.trim()||'common workplace English mistakes',l=$('#ql').value;M('<div class="card"><span class="spin"></span> Creating your quiz…</div>');
+    try{const j=await aiJSON(`Create 8 multiple-choice English questions on "${t}" for a ${l} learner who is an Indian software engineer (native ${S.profile.native}). Use workplace sentences. JSON {"questions":[{"q":"question","o":["4 options"],"a":index of correct option 0-3,"e":"short explanation"}]}`);items=(j.questions||[]).filter(x=>x.o&&x.o.length>1);title='AI quiz: '+t}catch(e){toast(aiErr(e));items=shuffle(GQ).slice(0,8);title='Grammar quiz'}}
+  Q={items:items.map(x=>({...x,o:x.o.slice()})),i:0,pick:[],title,start:Date.now()};qRender();
+}
+function qRender(){const it=Q.items[Q.i],p=Q.pick[Q.i];
+  M(`<div class="row" style="justify-content:space-between"><div><p class="sm mute" style="margin:0">${esc(Q.title)}</p><h2 style="margin:0">Question ${Q.i+1} of ${Q.items.length}</h2></div><button class="btn sm" data-act="qQuit">Exit</button></div><div class="meter" style="margin:12px 0"><i style="width:${Q.i/Q.items.length*100}%"></i></div>
+  <div class="card"><h3>${esc(it.q)}</h3>${it.o.map((o,j)=>`<button class="opt ${p!=null?(j===it.a?'right':j===p?'wrong':''):''}" data-act="qPick" data-j="${j}" ${p!=null?'disabled':''}>${esc(o)}</button>`).join('')}
+  ${p!=null?`<div class="sent"><b style="color:${p===it.a?'var(--ok)':'var(--acc)'}">${p===it.a?'Correct!':'Not quite.'}</b> ${esc(it.e||'')}</div><div class="row"><button class="btn" data-act="say" data-text="${esc(it.o[it.a])}">${svg('play',16)}Hear correct</button><button class="btn p" data-act="qNext">${Q.i+1<Q.items.length?'Next':'See result'}</button></div>`:''}</div>`)}
+function qDone(){const n=Q.items.length,c=Q.items.filter((x,i)=>Q.pick[i]===x.a).length,pct=Math.round(c/n*100);
+  logH('quiz',Q.title,pct,mins(Q.start),{wrong:Q.items.map((x,i)=>Q.pick[i]!==x.a?{q:x.q,yours:x.o[Q.pick[i]],right:x.o[x.a],e:x.e}:null).filter(Boolean),total:n,correct:c});
+  const wrong=Q.items.map((x,i)=>({x,i})).filter(({x,i})=>Q.pick[i]!==x.a);const qm=mins(Q.start);Q=null;
+  M(`<h1>${pct>=80?'Excellent!':pct>=60?'Good effort!':'Keep practising!'}</h1><div class="card">${scoreBox([['Score %',pct],['Correct',c],['Total',n],['Minutes',qm]])}
+  ${wrong.length?`<h3>Review your mistakes</h3>${wrong.map(({x,i})=>`<div class="sent"><b>${esc(x.q)}</b><div class="sm" style="color:var(--ok)">✓ ${esc(x.o[x.a])}</div><div class="sm mute">${esc(x.e||'')}</div></div>`).join('')}`:'<p>Perfect score — no mistakes!</p>'}
+  <div class="row"><button class="btn p" data-act="qQuit">Another quiz</button><a class="btn" href="#history">History</a></div></div>`);toast('Result saved')}
+
+/* ---------- MESSAGES ---------- */
+let MS={ch:'email',out:'',subj:''};
+VIEWS.messages=()=>{
+  const c=MS.ch;
+  M(`<h1>Email, WhatsApp & SMS</h1><p class="mute">Write your idea in any English (or Tanglish). The AI turns it into a clear, professional message, then open it in your mail or messaging app to send.</p>
+  <div class="chips">${[['email','Email'],['whatsapp','WhatsApp'],['sms','SMS']].map(([k,l])=>`<button class="chip ${k===c?'on':''}" data-act="msCh" data-k="${k}">${l}</button>`).join('')}</div>
+  <div class="card" style="margin-top:12px">
+   <label for="mt">To (${c==='email'?'email address':'phone with country code, e.g. 919876543210'})</label><input id="mt" inputmode="${c==='email'?'email':'tel'}" value="${esc(MS.to||'')}">
+   <div class="g2"><div><label for="mtp">Template</label><select id="mtp"><option value="">— Start from scratch —</option>${Object.keys(TPL).map(k=>`<option>${k}</option>`).join('')}</select></div>
+   <div><label for="mtn">Tone</label><select id="mtn"><option>Polite & professional</option><option>Friendly</option><option>Short & direct</option><option>Very formal</option></select></div></div>
+   <label for="mr">What do you want to say?</label><div class="composer" style="position:static;background:none"><textarea id="mr" rows="4" placeholder="e.g. tomorrow i cant come office, fever, will check mail">${esc(MS.raw||'')}</textarea>${micBtn('mr')}</div>
+   <div class="row" style="margin-top:10px"><button class="btn p" data-act="msGen">Improve with AI</button></div>
+  </div>
+  <div id="mso">${MS.out?msOut():''}</div>
+  <div class="card"><h3>Recent messages</h3>${S.history.filter(h=>h.type==='message').slice(0,5).map(h=>`<div class="sent sm"><b>${esc(h.title)}</b> · <span class="mute">${fmtT(h.ts)}</span><div>${esc((h.detail.text||'').slice(0,160))}</div></div>`).join('')||'<p class="mute sm">No messages yet.</p>'}</div>`);
+  $('#mtp').addEventListener('change',e=>{const t=TPL[e.target.value];if(t)$('#mr').value=t});
+};
+function msOut(){const c=MS.ch;return `<div class="card"><h3>Ready to send</h3>${c==='email'?`<label for="ms">Subject</label><input id="ms" value="${esc(MS.subj)}">`:''}<label for="mo">Message (you can edit)</label><textarea id="mo" rows="8">${esc(MS.out)}</textarea>
+ ${MS.tips?`<p class="sm mute">${esc(MS.tips)}</p>`:''}
+ <div class="row" style="margin-top:10px">${c==='email'?`<button class="btn p" data-act="msOpen" data-k="gmail">Open in Gmail</button><button class="btn" data-act="msOpen" data-k="mailto">Open in mail app</button><button class="btn" data-act="msOpen" data-k="outlook">Open in Outlook</button>`:c==='whatsapp'?`<button class="btn p" data-act="msOpen" data-k="wa">Open in WhatsApp</button>`:`<button class="btn p" data-act="msOpen" data-k="sms">Open in Messages</button>`}<button class="btn" data-act="msCopy">Copy</button><button class="btn" data-act="say" data-text="${esc(MS.out)}">${svg('play',16)}Listen</button></div>
+ <p class="sm mute">The message opens in your app pre-filled — you press Send there. If a button does nothing, use Copy and paste it.</p></div>`}
+async function msGen(){
+  const raw=$('#mr').value.trim();MS.to=$('#mt').value.trim();MS.raw=raw;if(!raw)return toast('Write what you want to say first.');
+  const tone=$('#mtn').value,c=MS.ch,tp=$('#mtp').value;$('#mso').innerHTML='<div class="card"><span class="spin"></span> Writing your message…</div>';
+  try{const j=await aiJSON(`Rewrite this into a ${tone.toLowerCase()} ${c==='email'?'email':c==='whatsapp'?'WhatsApp message (short, can be warm, no subject)':'SMS (under 300 characters)'} in natural workplace English. Sender: ${S.profile.name||'the sender'}, ${S.profile.role}. ${tp?'Purpose: '+tp+'.':''}\nRough text from a ${S.profile.native} speaker: """${raw}"""\nReturn JSON {"subject":"${c==='email'?'email subject':''}","message":"final message${c==='email'?' with greeting and sign-off':''}","tips":"one sentence explaining the main English improvement you made"}`);MS.out=j.message||'';MS.subj=j.subject||'';MS.tips=j.tips||''}
+  catch(e){MS.out=c==='email'?`Hi,\n\n${raw.charAt(0).toUpperCase()+raw.slice(1)}.\n\nThanks and regards,\n${S.profile.name||''}`:raw;MS.subj=tp||'Update';MS.tips=aiErr(e)}
+  logH('message',(c==='email'?'Email':c==='whatsapp'?'WhatsApp':'SMS')+(tp?': '+tp:''),null,1,{raw,text:MS.out,subject:MS.subj,to:MS.to});
+  $('#mso').innerHTML=msOut();
+}
+function msOpen(k){const to=$('#mt').value.trim(),body=$('#mo').value,su=($('#ms')||{}).value||'';const E=encodeURIComponent;let u;
+  if(k==='gmail')u=`https://mail.google.com/mail/?view=cm&fs=1&to=${E(to)}&su=${E(su)}&body=${E(body)}`;
+  else if(k==='outlook')u=`https://outlook.office.com/mail/deeplink/compose?to=${E(to)}&subject=${E(su)}&body=${E(body)}`;
+  else if(k==='mailto')u=`mailto:${E(to)}?subject=${E(su)}&body=${E(body)}`;
+  else if(k==='wa')u=`https://wa.me/${to.replace(/\D/g,'')}?text=${E(body)}`;
+  else u=`sms:${to.replace(/[^\d+]/g,'')}${/iPhone|iPad/.test(navigator.userAgent)?'&':'?'}body=${E(body)}`;
+  if(window.SpeakupNative){window.SpeakupNative.open(u);return}const a=document.createElement('a');a.href=u;a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove();toast('Opening your app — press Send there.')}
+
+/* ---------- REMINDERS ---------- */
+async function syncRem(){if(!window.SpeakupNative)return;const r=await window.SpeakupNative.syncReminders(S.settings.times||[]);S.settings.notif=r;saveSettings();toast(r==='ok'?'Phone reminders updated':r==='denied'?'Notifications are blocked — allow them in Android Settings':'Could not schedule reminders');if((location.hash||'').includes('reminders'))VIEWS.reminders()}
+function nextReminder(){const now=new Date(),hm=pad(now.getHours())+':'+pad(now.getMinutes());const ts=(S.settings.times||[]).slice().sort();const passed=ts.filter(t=>t<=hm).pop();return {passed}}
+function calLink(t){const [h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);if(d<new Date())d.setDate(d.getDate()+1);const f=x=>x.getFullYear()+pad(x.getMonth()+1)+pad(x.getDate())+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';const e=new Date(d.getTime()+15*60e3);const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('🗣️ English speaking practice')}&details=${encodeURIComponent('15 minutes of speaking practice in SpeakUp. Open: '+location.href.split('#')[0])}&dates=${f(d)}/${f(e)}&ctz=${encodeURIComponent(tz)}&recur=${encodeURIComponent('RRULE:FREQ=DAILY')}`}
+VIEWS.reminders=()=>{const st=S.settings;
+  M(`<h1>Reminders & daily goal</h1><p class="mute">Consistency beats intensity. Set your practice times, then add them to your phone's calendar so you get a notification every day.</p>
+  <div class="card"><label for="goal">Daily goal (minutes)</label><select id="goal">${[5,10,15,20,30,45,60].map(n=>`<option ${+st.goal===n?'selected':''}>${n}</option>`).join('')}</select></div>
+  <div class="card"><h3>Practice times</h3>${(st.times||[]).map((t,i)=>`<div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);justify-content:space-between"><b style="font-size:20px">${esc(t)}</b><span class="row"><a class="btn sm t" href="${calLink(t)}" target="_blank" rel="noopener">Add to Google Calendar</a><button class="btn sm" data-act="rDel" data-i="${i}">Remove</button></span></div>`).join('')||'<p class="mute">No times yet.</p>'}
+  <div class="row" style="margin-top:12px"><input type="time" id="rt" value="12:30" style="max-width:160px"><button class="btn p" data-act="rAdd">Add time</button></div>
+  ${window.SPEAKUP_NATIVE?`<div class="sent" style="margin-top:12px"><b>Phone notifications: ${S.settings.notif==='ok'?'on':S.settings.notif==='denied'?'blocked':'not set'}</b><div class="sm mute">SpeakUp notifies you every day at these times, even when the app is closed.</div><button class="btn sm t" data-act="rSync" style="margin-top:8px">${S.settings.notif==='ok'?'Re-apply reminders':'Turn on phone reminders'}</button></div>`:''}<p class="sm mute" style="margin-top:12px">"Add to Google Calendar" creates a repeating daily event, so your phone notifies you even when this app is closed. Inside the app, Home also shows a banner when a practice time has passed and you haven't practised yet.</p></div>
+  <div class="card"><h3>Weekly plan suggestion</h3><ul class="clean"><li><b>Mon / Wed / Fri:</b> 10 min AI talk + 5 min drills</li><li><b>Tue / Thu:</b> 3 interview questions with model answers spoken aloud</li><li><b>Daily:</b> vocabulary review (2–3 min)</li><li><b>Sunday:</b> weekly test and review your history mistakes</li></ul></div>`);
+  $('#goal').addEventListener('change',e=>{S.settings.goal=+e.target.value;saveSettings();toast('Goal saved')});
+};
+
+/* ---------- HISTORY ---------- */
+let HF='all',HOpen=null;
+VIEWS.history=()=>{
+  const list=S.history.filter(h=>HF==='all'||h.type===HF);const tot=S.history.reduce((a,h)=>a+(h.min||0),0);
+  M(`<h1>History & progress</h1><div id="cloudst" style="margin-bottom:10px"></div>
+  <div class="stats" style="margin-bottom:14px"><div class="stat"><b>${S.history.length}</b><span>activities</span></div><div class="stat"><b>${Math.round(tot/6)/10}h</b><span>total practice</span></div><div class="stat"><b>${streak()}</b><span>day streak</span></div></div>
+  <div class="card"><h3>Score trend</h3><p class="sm mute">Scored activities, oldest to newest. Interviews in red, everything else in teal.</p><div class="fig" id="hfig"><svg></svg></div></div>
+  <div class="chips">${[['all','All'],...Object.entries(TYPEN)].map(([k,l])=>`<button class="chip ${HF===k?'on':''}" data-act="hF" data-k="${k}">${l}</button>`).join('')}</div>
+  <div class="card" style="margin-top:12px">${list.length?list.slice(0,300).map(h=>`<div class="hist" data-act="hOpen" data-id="${h.id}"><div class="ico ${h.type==='interview'?'':'t'}">${svg(TYPEI[h.type]||'history')}</div><div class="tt"><b>${esc(h.title)}</b><div class="sm mute">${esc(TYPEN[h.type]||h.type)} · ${fmtT(h.ts)} · ${h.min||1} min</div>${HOpen===h.id?hDetail(h):''}</div><div class="sc">${h.score!=null?h.score+'%':''}</div></div>`).join(''):'<p class="mute">Nothing here yet. Your sessions will appear here automatically.</p>'}</div>
+  <div class="row"><button class="btn" data-act="hCopy">Copy all history (JSON)</button></div>`);
+  paintStatus();
+  const s=$('#hfig svg'),pts=S.history.filter(h=>h.score!=null).slice(0,40).reverse();
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;if(!pts.length){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--mute)" font-size="14">Complete a scored activity to see your trend</text>`;return}
+   const L=34,B=24,x=i=>L+(pts.length<2?(W-L-10)/2:i*(W-L-14)/(pts.length-1)),y=v=>8+(H-B-8)*(1-v/100);
+   s.innerHTML=[0,50,100].map(v=>`<line x1="${L}" x2="${W-6}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`).join('')+`<polyline fill="none" stroke="var(--mute)" stroke-opacity=".5" stroke-width="2" points="${pts.map((p,i)=>x(i)+','+y(p.score)).join(' ')}"/>`+pts.map((p,i)=>`<circle cx="${x(i)}" cy="${y(p.score)}" r="5" fill="${p.type==='interview'?'var(--acc)':'var(--tl)'}"><title>${esc(p.title)}: ${p.score}</title></circle>`).join('')};
+  const ro=new ResizeObserver(draw);ro.observe(s);
+};
+function hDetail(h){const d=h.detail||{};let x='';
+  if(h.type==='talk'){const r=d.report||{};x=`<div class="det">${esc(r.summary||'')}\n\n${(d.transcript||[]).map(m=>(m.r==='user'?'You: ':'AI: ')+m.c+(m.b?'\n   → Better: '+m.b:'')).join('\n')}</div>`}
+  else if(h.type==='interview')x=(d.items||[]).map((it,i)=>`<div class="det"><b>Q${i+1}. ${esc(it.q)}</b>\nYou: ${esc(it.a)}${it.corrected?'\n\nCorrected: '+esc(it.corrected):''}${it.model?'\n\nModel: '+esc(it.model):''}${it.score!=null?'\nScore: '+it.score:''}</div>`).join('');
+  else if(h.type==='quiz')x=`<div class="det">${d.correct}/${d.total} correct${(d.wrong||[]).map(w=>`\n\n✗ ${esc(w.q)}\n  Yours: ${esc(w.yours)}\n  Right: ${esc(w.right)}`).join('')}</div>`;
+  else if(h.type==='drill')x=`<div class="det">${(d.items||[]).map(i=>`${esc(i.target)}\n  You: ${esc(i.said)} (${i.pct}%)`).join('\n')}</div>`;
+  else if(h.type==='message')x=`<div class="det">${d.to?'To: '+esc(d.to)+'\n':''}${d.subject?'Subject: '+esc(d.subject)+'\n\n':''}${esc(d.text)}\n\nYour draft: ${esc(d.raw)}</div>`;
+  else if(h.type==='intro')x=`<div class="det">${esc(d.text)}</div>`;
+  else x=`<div class="det">${esc(JSON.stringify(d,null,1))}</div>`;
+  return x+`<div class="row"><button class="btn sm" data-act="hDel" data-id="${h.id}">Delete</button></div>`}
+
+/* ---------- PROFILE ---------- */
+const PF=[['name','Your name','e.g. Karthik'],['role','Current role','Software Engineer'],['years','Years of experience','3.5'],['company','Current company','e.g. TCS / Zoho / a product startup'],['domain','Domain / industry','e.g. Banking, Healthcare, E-commerce'],['stack','Tech stack & skills','e.g. Java, Spring Boot, React, AWS, MySQL'],['projects','Key projects (one per line)','e.g. Built payment reconciliation service handling 1M transactions/day',1],['achievements','Achievements & results','e.g. Reduced API latency by 40%, Star performer award 2025',1],['target','Target role','Senior Software Engineer'],['targetCo','Target companies / job description','Company names or paste a JD',1],['goals','My English goals','e.g. Speak confidently in client calls',1]];
+VIEWS.profile=()=>{const p=S.profile,st=S.settings;
+  M(`<h1>My profile & experience</h1><p class="mute">These details personalise interview questions, model answers, and role-plays. Update them any time.</p>
+  ${(()=>{const A=window.SpeakupAuth;if(!A||!A.user)return '';const u=A.user;return `<div class="card"><h3>Google account</h3><div class="row">${/^https:\/\//.test(u.photo)?`<img src="${esc(u.photo)}" alt="" width="48" height="48" style="border-radius:50%" referrerpolicy="no-referrer">`:''}<div style="flex:1"><b>${esc(u.name||'Signed in')}</b><div class="sm mute">${esc(u.email)}</div></div><button class="btn sm" data-act="logout">Sign out</button></div><p class="sm mute" style="margin:10px 0 0">Your profile, words and full history are stored under this account and sync between the website and the Android app.</p></div>`})()}
+  <form class="card" id="pf">${PF.map(([k,l,ph,ta])=>`<label for="p_${k}">${l}</label>${ta?`<textarea id="p_${k}" rows="3" placeholder="${esc(ph)}">${esc(p[k])}</textarea>`:`<input id="p_${k}" value="${esc(p[k])}" placeholder="${esc(ph)}">`}`).join('')}
+  <div class="g2"><div><label for="p_level">Current English level</label><select id="p_level">${['Beginner','Intermediate','Upper-intermediate','Advanced'].map(x=>`<option ${p.level===x?'selected':''}>${x}</option>`).join('')}</select></div><div><label for="p_native">Native language</label><input id="p_native" value="${esc(p.native)}"></div></div>
+  <div class="row" style="margin-top:14px"><button class="btn p" type="submit">Save profile</button></div></form>
+  <div class="card"><h3>Voice settings</h3><div class="g2"><div><label for="s_rate">Speaking speed</label><select id="s_rate">${[['0.75','Slow'],['0.9','Relaxed'],['1','Normal'],['1.15','Fast']].map(([v,l])=>`<option value="${v}" ${+st.rate===+v?'selected':''}>${l}</option>`).join('')}</select></div><div><label for="s_voice">Voice</label><select id="s_voice">${[['','Default'],['airy','Airy'],['buttery','Buttery'],['glassy','Glassy'],['rounded','Rounded']].map(([v,l])=>`<option value="${v}" ${st.voice===v?'selected':''}>${l}</option>`).join('')}</select></div></div><div class="row" style="margin-top:10px"><button class="btn" data-act="say" data-text="Hello! This is how I will sound during your practice sessions.">${svg('play',16)}Test voice</button></div></div>
+  ${window.SpeakupAuth&&window.SpeakupAuth.configured?`<div class="card"><h3>AI model</h3><p class="sm mute">Gemini through Firebase AI Logic. The same AI is used on the website and in the Android app. Leave the default unless Google renames its free Flash model.</p><label for="s_model">Model name</label><input id="s_model" value="${esc(st.aiModel||'gemini-flash-latest')}"><div class="row" style="margin-top:10px"><button class="btn p" data-act="aiSave">Save & test AI</button></div><div id="aires" class="sm" style="margin-top:8px"></div></div>`:''}
+  <div class="card"><h3>Your data</h3><div id="cloudst"></div><p class="sm mute" style="margin-top:8px">${window.SpeakupAuth?(window.SpeakupAuth.user?'Saved to your Google account. It also works offline: changes sync when you reconnect. A backup copy is optional.':'You are using offline mode: data stays on this device only.'):'When you\'re signed in, your profile, words and full history are saved privately to your account and sync between your phone and computer.'}</p><div class="row"><button class="btn" data-act="hCopy">Copy backup (JSON)</button><button class="btn" data-act="resetAsk">Clear all history</button></div><div id="rz"></div>
+  <details style="margin-top:10px"><summary style="font-weight:700;cursor:pointer;min-height:44px;padding-top:10px">Restore from a backup</summary><label for="bk">Paste backup JSON</label><textarea id="bk" rows="4"></textarea><div class="row" style="margin-top:8px"><button class="btn t" data-act="restore">Restore</button></div></details></div>`);
+  paintStatus();
+  $('#pf').addEventListener('submit',e=>{e.preventDefault();PF.forEach(([k])=>S.profile[k]=$('#p_'+k).value.trim());S.profile.level=$('#p_level').value;S.profile.native=$('#p_native').value.trim()||'Tamil';saveProfile();toast('Profile saved')});
+  $('#s_rate').addEventListener('change',e=>{S.settings.rate=+e.target.value;saveSettings()});
+  $('#s_voice').addEventListener('change',e=>{S.settings.voice=e.target.value;saveSettings()});
+};
+
+/* ---------- actions ---------- */
+const ACT={
+ say:el=>speak(el.dataset.text,el),
+ sayr:el=>{const r=S.settings.rate;S.settings.rate=+el.dataset.r;speak(el.dataset.text);S.settings.rate=r},
+ copy:el=>navigator.clipboard.writeText(el.dataset.text).then(()=>toast('Copied')).catch(()=>toast('Copy blocked — select and copy manually')),
+ mic:el=>{const d=R.dict;if(!d)return;const tgt=document.getElementById(el.dataset.target);
+   if(dictBtn){const same=dictBtn===el;d.stop().catch(()=>{});if(same)return}
+   dictTarget=tgt;dictBase=(tgt.value||'').trim();dictBtn=el;
+   d.start().catch(e=>{dictBtn=null;el.classList.remove('live');toast(e&&e.code==='not_granted'?'Microphone permission declined — you can still type.':'Could not start the mic.')})},
+ talkStart:el=>talkStart(el.dataset.id),talkSend:()=>talkSend(),talkEnd:()=>talkEnd(),talkQuit:()=>{T=null;VIEWS.talk()},
+ ivStart:()=>ivStart(),ivCheck:()=>ivCheck(),ivSkip:()=>{IV.idx++;ivRender()},ivNext:()=>{IV.idx++;ivRender()},ivRetry:()=>{IV.fb[IV.idx]=null;ivRender()},ivQuit:()=>{IV=null;VIEWS.interview()},ivIntro:()=>ivIntro(),
+ ivIntroPractice:()=>{IV={type:'intro',diff:'Practice',qs:[{q:'Tell me about yourself.',tip:'Use your script as a guide, but speak naturally — do not memorise word for word.'}],idx:0,ans:[],fb:[],start:Date.now()};ivRender()},
+ drG:el=>{D.g=+el.dataset.i;VIEWS.drills()},drScore:el=>drScore(+el.dataset.i),
+ vStart:()=>{const now=Date.now();V={q:shuffle(allWords().filter(x=>(x.due||0)<=now)).slice(0,20),i:0,show:false,start:Date.now(),stats:{again:0,good:0,easy:0}};vRev()},
+ vFlip:()=>{V.show=true;vRev()},vRate:el=>vRate(el.dataset.r),vStop:()=>{V.q=[];VIEWS.vocab()},vAdd:()=>vAdd(),
+ vDel:el=>{const w=el.dataset.w;delete S.vocab[w];del(R.base+'/lists/vocab',encodeURIComponent(w).replace(/\./g,'%2E'));VIEWS.vocab()},
+ qStart:el=>qStart(el.dataset.k),qPick:el=>{Q.pick[Q.i]=+el.dataset.j;qRender()},qNext:()=>{Q.i++;Q.i>=Q.items.length?qDone():qRender()},qQuit:()=>{Q=null;VIEWS.quiz()},
+ msCh:el=>{MS.ch=el.dataset.k;MS.raw=($('#mr')||{}).value||MS.raw;MS.to='';MS.out='';VIEWS.messages()},msGen:()=>msGen(),msOpen:el=>msOpen(el.dataset.k),
+ msCopy:()=>{const t=($('#ms')?'Subject: '+$('#ms').value+'\n\n':'')+$('#mo').value;navigator.clipboard.writeText(t).then(()=>toast('Copied')).catch(()=>toast('Copy blocked — select the text and copy'))},
+ rAdd:()=>{const t=$('#rt').value;if(!t)return;S.settings.times=[...new Set([...(S.settings.times||[]),t])].sort();saveSettings();VIEWS.reminders();syncRem()},
+ rDel:el=>{S.settings.times.splice(+el.dataset.i,1);saveSettings();VIEWS.reminders();syncRem()},
+ rSync:()=>syncRem(),
+ hF:el=>{HF=el.dataset.k;VIEWS.history()},hOpen:el=>{HOpen=HOpen===el.dataset.id?null:el.dataset.id;VIEWS.history()},
+ hDel:el=>{const id=el.dataset.id;S.history=S.history.filter(h=>h.id!==id);del(R.base+'/lists/history',id);HOpen=null;VIEWS.history();toast('Deleted')},
+ hCopy:()=>navigator.clipboard.writeText(JSON.stringify({profile:S.profile,settings:S.settings,vocab:S.vocab,history:S.history},null,1)).then(()=>toast('Backup copied')).catch(()=>toast('Copy blocked')),
+ resetAsk:()=>{$('#rz').innerHTML='<div class="banner" style="margin-top:10px"><span>Delete all history permanently? Profile and words are kept.</span><span class="row"><button class="btn sm" data-act="resetNo">Cancel</button><button class="btn sm p" data-act="resetYes">Delete history</button></span></div>'},
+ aiSave:async()=>{S.settings.aiModel=$('#s_model').value.trim()||'gemini-flash-latest';saveSettings();const o=$('#aires');o.innerHTML='<span class="spin"></span> Testing…';try{const t=await aiText('Reply with exactly: Ready to practise!');o.textContent='✓ AI connected: '+t.trim().slice(0,60)}catch(e){o.textContent='✗ '+aiErr(e)}},
+ restore:()=>{try{const j=JSON.parse($('#bk').value);if(!j||!Array.isArray(j.history))throw 0;S.profile={...DEF.profile,...j.profile};S.settings={...S.settings,...j.settings};S.vocab=j.vocab||{};const ids=new Set(S.history.map(h=>h.id));S.history=[...S.history,...j.history.filter(h=>!ids.has(h.id))].sort((a,b)=>b.ts-a.ts);saveLocal();if(R.ready){saveProfile();saveSettings();j.history.forEach(h=>put(R.base+'/lists/history',h.id,h));Object.keys(S.vocab).forEach(saveWord)}toast('Backup restored');VIEWS.profile()}catch(e){toast('That backup text is not valid.')}},
+ login:async el=>{const er=$('#lerr');el.disabled=true;el.innerHTML='<span class="spin"></span> Signing in…';er.textContent='';try{await window.SpeakupAuth.signIn();location.reload()}catch(e){el.disabled=false;el.innerHTML=GBTN;er.textContent=loginErr(e)}},
+ logout:async()=>{try{await window.SpeakupAuth.signOut()}catch(e){}try{localStorage.removeItem(LK)}catch(e){}location.hash='home';location.reload()},
+ offline:()=>{try{localStorage.setItem('speakup_offline_ok','1')}catch(e){}startApp()},
+ resetNo:()=>{$('#rz').innerHTML=''},
+ resetYes:()=>{const ids=S.history.map(h=>h.id);S.history=[];ids.forEach(id=>del(R.base+'/lists/history',id));saveLocal();toast('History cleared');VIEWS.profile()}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;if(el.tagName==='A')return;if(el.classList.contains('hist')&&e.target.closest('button'))return;e.preventDefault();const f=ACT[el.dataset.act];if(f)f(el)});
+
+function startApp(){
+route();
+claude.use('ui').catch(()=>{});
+claude.use('dictation').then(d=>{if(d){R.dict=d;wireDict(d);const v=(location.hash||'#home').slice(1);if(['talk','interview','drills','messages'].includes(v))route()}}).catch(()=>{});
+claude.use('tts').then(t=>{R.tts=t}).catch(()=>{});
+claude.use('sample').then(s=>{R.ai=s}).catch(()=>{});
+initCloud().then(()=>{const u=window.SpeakupAuth&&window.SpeakupAuth.user;if(u&&u.name&&!S.profile.name){S.profile.name=u.name.split(' ')[0];saveProfile();if((location.hash||'#home')==='#home')route()}});
+if(window.SPEAKUP_NATIVE&&S.settings.notif==='ok')window.SpeakupNative.syncReminders(S.settings.times||[]);
+}
+const GBTN='<svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continue with Google';
+function loginErr(e){const c=(e&&e.code)||'',m=String((e&&e.message)||e||'');if(c==='auth/popup-closed-by-user'||c==='auth/cancelled-popup-request'||/cancel/i.test(m))return 'Sign-in was cancelled.';if(c==='auth/unauthorized-domain')return 'This website address is not authorised. In Firebase console → Authentication → Settings → Authorized domains, add '+location.hostname+'.';if(c==='auth/network-request-failed')return 'No internet connection.';if(/10:|DEVELOPER_ERROR|SHA/i.test(m))return 'Google sign-in is not set up for this app yet: add the SHA-1 fingerprint in Firebase and rebuild (see README).';return 'Sign-in failed: '+m}
+function gate(html){$('#rail').innerHTML='';$('#tabs').innerHTML='';M(`<div style="max-width:440px;margin:8vh auto 0;text-align:center"><div style="display:inline-block;transform:scale(1.8);margin:10px 0 26px">${logo()}</div>${html}</div>`)}
+function showLogin(){gate(`<h1>Your personal English coach</h1><p class="mute">Practise speaking, prepare for interviews and track your progress. Sign in so your history is saved to your account on the website and in the Android app.</p><button class="btn" data-act="login" style="width:100%;margin-top:14px;min-height:52px;font-size:16px">${GBTN}</button><p id="lerr" class="sm" style="color:var(--acc);margin-top:12px"></p>`)}
+function showSetup(){gate(`<h1>Almost ready</h1><p class="mute">Google sign-in, cloud sync and AI need a free Firebase project. Follow the "Firebase setup" steps in the README, then paste your Firebase config into firebase-config.js.</p><button class="btn p" data-act="offline" style="width:100%;margin-top:14px">Continue offline for now</button><p class="sm mute" style="margin-top:10px">Offline mode: drills, quizzes and vocabulary work; data stays on this device.</p>`)}
+const AU=window.SpeakupAuth;
+if(AU&&AU.configured){M('<div class="card" style="margin-top:20vh;text-align:center"><span class="spin"></span> Loading…</div>');AU.ready.then(st=>st==='signedin'?startApp():showLogin())}
+else if(AU&&!AU.configured&&!(()=>{try{return localStorage.getItem('speakup_offline_ok')}catch(e){return null}})())showSetup();
+else startApp();
+})();
+</script>
+</body>
+</html>

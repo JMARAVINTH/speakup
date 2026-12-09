@@ -1,0 +1,23 @@
+{
+  "appId": "com.speakup.englishcoach",
+  "appName": "SpeakUp",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#f6f4f0"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "css",
+      "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "iconColor": "#e2462b"
+    },
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": [
+        "google.com"
+      ]
+    }
+  }
+}
